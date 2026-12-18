@@ -61,6 +61,9 @@ Web sürümündeki `src/three/ladder.ts`, `climber.ts` ve `stage.ts` Unity'ye ta
 2. Bu repodaki `unity/Assets/KelimeZirvesi` klasörünü projenin `Assets` klasörüne kopyala.
 3. Menüden **Kelime Zirvesi > Kule Oyun Sahnesini Kur** (yalnızca çark için: **Çark Test Sahnesini Kur**),
    Game penceresinde **1080x1920** çözünürlüğünü ekle, Play.
+4. Telefonda denemek için: **Kelime Zirvesi > Android Test APK Oluştur** (`Editor/KZBuild`). IL2CPP, ARM64,
+   Android 8.0+, Unity'nin hata ayıklama anahtarıyla imzalı test APK'sı `Builds/Android/KelimeZirvesi.apk` olarak çıkar
+   (ilk build ~11 dk, ~42 MB). Mağaza için değil: Play Store AAB ve kendi imza anahtarını ister.
 
 ## Sonraki aşamalar
 5. Oyun ekranı ve arayüz: **yalnızca dikey 9:16**, referans 1080×1920, Safe Area; üst %10 HUD, orta %55 dünya, alt %35 çark.
