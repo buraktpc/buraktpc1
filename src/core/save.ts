@@ -1,0 +1,163 @@
+import { DEFAULT_EQUIP, ITEMS, type Category } from './catalog';
+import { EMPTY_STATS, questsFor, todayKey, type QuestState, type Stats } from './progression';
+import type { Lang } from './text';
+
+export interface SaveData {
+  v: 1;
+  lang: Lang;
+  coins: number;
+  /** stars per level id, per language (0/absent = not completed) */
+  stars: Record<Lang, Record<number, number>>;
+  owned: string[];
+  equipped: Record<Category, string>;
+  settings: { music: boolean; sfx: boolean; vibration: boolean };
+  daily: { date: string; quests: QuestState[] };
+  login: { last: string; streak: number; claimedDate: string };
+  stats: Stats;
+  achievements: string[];
+  collection: Record<Lang, string[]>;
+  chests: string[];
+  tutorialSeen: string[];
+  updatedAt: number;
+}
+
+const KEY = 'kelime-zirvesi-save-v1';
+
+function detectLang(): Lang {
+  const l = (typeof navigator !== 'undefined' ? navigator.language : 'tr').toLowerCase();
+  return l.startsWith('tr') ? 'tr' : 'en';
+}
+
+export function freshSave(): SaveData {
+  return {
+    v: 1,
+    lang: detectLang(),
+    coins: 100,
+    stars: { tr: {}, en: {} },
+    owned: ITEMS.filter((i) => i.price === 0).map((i) => i.id),
+    equipped: { ...DEFAULT_EQUIP },
+    settings: { music: true, sfx: true, vibration: true },
+    daily: { date: todayKey(), quests: questsFor(todayKey()) },
+    login: { last: '', streak: 0, claimedDate: '' },
+    stats: { ...EMPTY_STATS },
+    achievements: [],
+    collection: { tr: [], en: [] },
+    chests: [],
+    tutorialSeen: [],
+    updatedAt: Date.now(),
+  };
+}
+
+/** Merge a possibly older/partial save over defaults so new fields always exist. */
+export function migrate(raw: unknown): SaveData {
+  const base = freshSave();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Partial<SaveData>;
+  return {
+    ...base,
+    ...r,
+    v: 1,
+    stars: { ...base.stars, ...(r.stars ?? {}) },
+    equipped: { ...base.equipped, ...(r.equipped ?? {}) },
+    settings: { ...base.settings, ...(r.settings ?? {}) },
+    stats: { ...base.stats, ...(r.stats ?? {}) },
+    collection: { ...base.collection, ...(r.collection ?? {}) },
+    owned: Array.from(new Set([...(base.owned), ...(r.owned ?? [])])),
+    daily: r.daily?.quests ? r.daily : base.daily,
+    login: { ...base.login, ...(r.login ?? {}) },
+  };
+}
+
+export interface StorageLike { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+
+export class SaveStore {
+  data: SaveData;
+  private listeners = new Set<() => void>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private storage: StorageLike = localStorage) {
+    let parsed: unknown = null;
+    try { parsed = JSON.parse(storage.getItem(KEY) ?? 'null'); } catch { parsed = null; }
+    this.data = migrate(parsed);
+    this.rollDaily();
+  }
+
+  /** Mutate, then autosave (debounced) and notify UI. */
+  update(fn: (d: SaveData) => void) {
+    fn(this.data);
+    this.data.updatedAt = Date.now();
+    this.listeners.forEach((l) => l());
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), 150);
+  }
+  flush() {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    try { this.storage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { console.warn('save failed', e); }
+  }
+  onChange(fn: () => void) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+
+  reset() {
+    const lang = this.data.lang;
+    this.data = freshSave();
+    this.data.lang = lang;
+    this.update(() => {});
+    this.flush();
+  }
+
+  rollDaily() {
+    const t = todayKey();
+    if (this.data.daily.date !== t) this.data.daily = { date: t, quests: questsFor(t) };
+  }
+
+  // ---- derived helpers -------------------------------------------------
+  maxCompleted(lang: Lang = this.data.lang): number {
+    const s = this.data.stars[lang];
+    let n = 0;
+    while (s[n + 1]) n++;
+    return n;
+  }
+  unlocked(lang: Lang = this.data.lang): number { return this.maxCompleted(lang) + 1; }
+  totalStars(lang: Lang = this.data.lang): number { return Object.values(this.data.stars[lang]).reduce((a, b) => a + b, 0); }
+
+  // ---- cloud save ------------------------------------------------------
+  /** Portable save code (base64 JSON + checksum) used for manual transfer/cloud. */
+  exportCode(): string {
+    const json = JSON.stringify(this.data);
+    const b64 = btoa(unescape(encodeURIComponent(json)));
+    return `KZ1.${checksum(json)}.${b64}`;
+  }
+  importCode(code: string): boolean {
+    const m = /^KZ1\.([0-9a-z]+)\.(.+)$/.exec(code.trim());
+    if (!m) return false;
+    try {
+      const json = decodeURIComponent(escape(atob(m[2])));
+      if (checksum(json) !== m[1]) return false;
+      this.data = migrate(JSON.parse(json));
+      this.update(() => {});
+      this.flush();
+      return true;
+    } catch { return false; }
+  }
+}
+
+function checksum(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Cloud provider seam. The shipped build keeps progress on-device and offers a
+ * transfer code; a real backend (Play Games Saved Games, iCloud KV, Firebase…)
+ * plugs in by implementing this interface.
+ */
+export interface CloudProvider {
+  readonly available: boolean;
+  upload(code: string): Promise<void>;
+  download(): Promise<string | null>;
+}
+export const localOnlyCloud: CloudProvider = {
+  available: false,
+  async upload() { throw new Error('cloud not configured'); },
+  async download() { return null; },
+};

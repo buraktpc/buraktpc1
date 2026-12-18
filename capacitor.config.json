@@ -1,0 +1,8 @@
+{
+  "appId": "com.kelimezirvesi.game",
+  "appName": "Kelime Zirvesi",
+  "webDir": "dist",
+  "backgroundColor": "#5d9fd6",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}

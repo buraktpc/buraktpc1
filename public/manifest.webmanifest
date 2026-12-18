@@ -1,0 +1,2 @@
+{ "name": "Kelime Zirvesi", "short_name": "Kelime Zirvesi", "start_url": "/", "display": "fullscreen", "orientation": "portrait",
+  "background_color": "#5d9fd6", "theme_color": "#5d9fd6", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

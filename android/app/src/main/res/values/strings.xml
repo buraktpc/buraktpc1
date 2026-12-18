@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kelime Zirvesi</string>
+    <string name="title_activity_main">Kelime Zirvesi</string>
+    <string name="package_name">com.kelimezirvesi.game</string>
+    <string name="custom_url_scheme">com.kelimezirvesi.game</string>
+</resources>
