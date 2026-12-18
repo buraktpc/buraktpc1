@@ -1,0 +1,30 @@
+{
+  "_note": "Kelime Zirvesi ekonomi ayarları. İlk test sürümü değerleri; oyuncu testlerine göre buradan dengelenir.",
+  "levelCoins": 20,
+  "levelCoinsPer10": 2,
+  "replayCoins": 5,
+  "bonusWordCoins": 5,
+  "noHintBonus": 10,
+  "threeStarBonus": 10,
+  "diamondsEvery": 5,
+  "diamondsAmount": 3,
+  "chestEvery": 10,
+  "chestKind": "silver",
+  "bigEvery": 25,
+  "bigDiamonds": 10,
+  "bigChest": "gold",
+  "bulbEvery": 3,
+  "magnifierEvery": 5,
+  "hammerEvery": 10,
+  "dailyLoginCoins": 150,
+  "startCoins": 100,
+  "startDiamonds": 5,
+  "startBulbs": 3,
+  "hintPrices": {
+    "bulb": { "coins": 25, "diamonds": 2 },
+    "magnifier": { "coins": 60, "diamonds": 5 },
+    "hammer": { "coins": 90, "diamonds": 8 },
+    "compass": { "coins": 15, "diamonds": 1 },
+    "shuffle": { "coins": 0, "diamonds": 0 }
+  }
+}

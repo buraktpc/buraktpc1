@@ -30,10 +30,9 @@ namespace KelimeZirvesi.World
         public GameObject chestPrefab;
         public GameObject[] ledgeDecor;
 
-        public static readonly Color EmptyColor = new Color(0.27f, 0.24f, 0.32f);
-        public static readonly Color HintColor = new Color(1f, 0.96f, 0.84f);
-        public static readonly Color FoundColor = new Color(0.31f, 0.71f, 0.35f);
-        static readonly Color Ink = new Color(0.17f, 0.13f, 0.2f);
+        static readonly Color Ink = new Color(0.27f, 0.15f, 0.06f);
+        // Word Tiles faces (Resources/Tiles): blue glass = still empty, white = hinted, gold = found.
+        static Texture2D emptyFace, hintFace, foundFace;
 
         public static float RungY(int i) => i < 0 ? 0 : FirstRung + i * RungGap;
         /// Height of the walkable surface of a level (-1 = ground).
@@ -63,6 +62,12 @@ namespace KelimeZirvesi.World
             rungs.Clear();
             LadderX.Clear();
             mpb ??= new MaterialPropertyBlock();
+            if (emptyFace == null)
+            {
+                emptyFace = Resources.Load<Texture2D>("Tiles/tile_glass");
+                hintFace = Resources.Load<Texture2D>("Tiles/tile_white");
+                foundFace = Resources.Load<Texture2D>("Tiles/tile_gold");
+            }
             int n = words.Length;
 
             var spans = new List<Vector2> { new Vector2(-4.5f, 4.5f) };  // ground
@@ -186,7 +191,7 @@ namespace KelimeZirvesi.World
         {
             var body = Prim(PrimitiveType.Cube, parent, tile, "Tile " + ch);
             body.localPosition = pos;
-            body.localScale = new Vector3(size, size, 0.22f);
+            body.localScale = new Vector3(size, size, 0.12f);
             var t = new Tile { body = body, rend = body.GetComponent<Renderer>(), size = size };
             if (font != null)
             {
@@ -194,8 +199,8 @@ namespace KelimeZirvesi.World
                 go.transform.SetParent(content, false);   // unscaled; follows the tile in Update
                 var tm = go.GetComponent<TextMesh>();
                 tm.font = font;
-                tm.fontSize = 96;
-                tm.characterSize = size * 0.075f;
+                tm.fontSize = 128;
+                tm.characterSize = size * 0.06f;
                 tm.anchor = TextAnchor.MiddleCenter;
                 tm.alignment = TextAlignment.Center;
                 tm.text = ch;
@@ -272,14 +277,29 @@ namespace KelimeZirvesi.World
             return mesh;
         }
 
+        /// A Unity built-in shape without a collider. GameObject.CreatePrimitive is not used: it adds a
+        /// collider, and player builds strip the collider classes the game never references.
         static Transform Prim(PrimitiveType type, Transform parent, Material m, string name)
         {
-            var go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            Destroy(go.GetComponent<Collider>());
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.GetComponent<MeshFilter>().sharedMesh = BuiltinMesh(type);
             go.transform.SetParent(parent, false);
             if (m != null) go.GetComponent<Renderer>().sharedMaterial = m;
             return go.transform;
+        }
+
+        static readonly Dictionary<PrimitiveType, Mesh> builtin = new Dictionary<PrimitiveType, Mesh>();
+
+        static Mesh BuiltinMesh(PrimitiveType type)
+        {
+            if (builtin.TryGetValue(type, out var m) && m != null) return m;
+            // The meshes CreatePrimitive uses. Sphere, Capsule, Cylinder and Plane live in "New-*.fbx";
+            // the plain "Cylinder.fbx" / "Sphere.fbx" are older meshes at twice the size.
+            m = type == PrimitiveType.Cube || type == PrimitiveType.Quad
+                ? Resources.GetBuiltinResource<Mesh>(type + ".fbx")
+                : Resources.GetBuiltinResource<Mesh>("New-" + type + ".fbx");
+            builtin[type] = m;
+            return m;
         }
 
         /// A unit cone pointing down (tip at y = -1, base at y = 0).
@@ -341,14 +361,15 @@ namespace KelimeZirvesi.World
 
         void Paint(Tile t)
         {
-            Color c = t.state == TileState.Found ? FoundColor : t.state == TileState.Hint ? HintColor : EmptyColor;
+            var face = t.state == TileState.Found ? foundFace : t.state == TileState.Hint ? hintFace : emptyFace;
             t.rend.GetPropertyBlock(mpb);
-            mpb.SetColor("_BaseColor", c);
+            mpb.SetColor("_BaseColor", Color.white);
+            if (face != null) mpb.SetTexture("_BaseMap", face);
             t.rend.SetPropertyBlock(mpb);
             if (t.text != null)
             {
                 t.text.gameObject.SetActive(t.state != TileState.Empty);
-                t.text.color = t.state == TileState.Found ? Color.white : Ink;
+                t.text.color = Ink;
             }
         }
 
@@ -368,7 +389,7 @@ namespace KelimeZirvesi.World
                     t.anim = Mathf.Max(0, t.anim - dt * 3);
                     float s = 1 + Mathf.Sin(t.anim * Mathf.PI) * 0.35f;
                     t.body.localRotation = Quaternion.Euler(0, t.spin * t.anim * 360f, 0);
-                    t.body.localScale = new Vector3(t.size * s, t.size * s, 0.22f * s);
+                    t.body.localScale = new Vector3(t.size * s, t.size * s, 0.12f * s);
                     // empty tiles of the active rung breathe; revealed ones glow briefly when they pop
                     Color glow = t.state == TileState.Empty ? Color.white * (pulse * 0.25f) : new Color(1f, 0.68f, 0f) * (t.anim * 0.8f);
                     if (glow != t.glow)
@@ -381,7 +402,7 @@ namespace KelimeZirvesi.World
                     if (t.text != null && t.text.gameObject.activeSelf)
                     {
                         var tr = t.text.transform;
-                        tr.position = t.body.TransformPoint(new Vector3(0, 0, -0.52f));
+                        tr.position = t.body.TransformPoint(new Vector3(0, -0.04f, -0.6f));
                         tr.rotation = t.body.rotation;
                         tr.localScale = Vector3.one * s;
                     }

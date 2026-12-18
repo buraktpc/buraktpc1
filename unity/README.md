@@ -1,6 +1,6 @@
 # Kelime Zirvesi – Unity sürümü
 
-Durum: **Aşama 4 (3D kule, karakter, takip kamerası) bitti ve Unity 6.7'de (6000.7.0f1) Play modunda denendi.** Sıradaki: Aşama 5.
+Durum: **Aşama 4 bitti; görsel yenileme ve ekonominin ilk üç sistemi (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri) eklendi.** Ekonomi planı ve durumu: [`ECONOMY.md`](ECONOMY.md).
 Bu klasör yeni bir Unity projesine kopyalanacak şekilde hazırlanıyor (`Assets/KelimeZirvesi`).
 
 ## Aşama 1 – Analiz (mevcut durum)
@@ -64,6 +64,18 @@ Web sürümündeki `src/three/ladder.ts`, `climber.ts` ve `stage.ts` Unity'ye ta
 4. Telefonda denemek için: **Kelime Zirvesi > Android Test APK Oluştur** (`Editor/KZBuild`). IL2CPP, ARM64,
    Android 8.0+, Unity'nin hata ayıklama anahtarıyla imzalı test APK'sı `Builds/Android/KelimeZirvesi.apk` olarak çıkar
    (ilk build ~11 dk, ~42 MB). Mağaza için değil: Play Store AAB ve kendi imza anahtarını ister.
+
+## Görsel yenileme (Aşama 5'in ilk parçası)
+- Oyunun kendi arayüz görselleri (`Resources/UI`, üretim kodu bize ait, CC0): parlak kabartmalı hap ve buton zeminleri,
+  harf jetonları (krem, turuncu seçili, altın ipucu), buzlu cam çark, kalp, yıldız, altın, elmas ve sandık ikonları, ödül kartı.
+  UI Toolkit'te 9-slice ile ölçekleniyor.
+- Yazı tipi: Baloo 2'nin değişken dosyasından üretilen sabit **ExtraBold** kopyası (`Fonts/Baloo2-ExtraBold.ttf`, OFL),
+  konturlu ve gölgeli yazılar.
+- Kuledeki harf taşları Word Tiles dokularıyla çiziliyor: boş = mavi cam, ipucu = beyaz, bulunan = altın. Köşeler saydam kesiliyor.
+- Hafif post-processing: nötr ton eşleme, yumuşak bloom, biraz doygunluk ve vinyet.
+- Menü: **Kelime Zirvesi > Görünümü Güncelle** (sahne kurulumunun sonunda da çalışıyor).
+- Düzeltme: Android build'de `CreatePrimitive` çarpışma bileşeni eklemeye çalışıp hata veriyordu; kule parçaları artık
+  Unity'nin yerleşik mesh'leriyle çarpışmasız kuruluyor.
 
 ## Sonraki aşamalar
 5. Oyun ekranı ve arayüz: **yalnızca dikey 9:16**, referans 1080×1920, Safe Area; üst %10 HUD, orta %55 dünya, alt %35 çark.

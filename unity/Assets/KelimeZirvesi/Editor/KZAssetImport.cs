@@ -83,13 +83,20 @@ namespace KelimeZirvesi.EditorTools
             if (!Ours) return;
             var ti = (TextureImporter)assetImporter;
             string name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-            if (Under("Art/ThirdParty/CartoonUI") || Under("Art/ThirdParty/GameIcons") || Under("Art/ThirdParty/WordTiles") || Under("Art/UI"))
+            if (Under("Art/ThirdParty/CartoonUI") || Under("Art/ThirdParty/GameIcons") || Under("Art/ThirdParty/WordTiles") || Under("Art/UI") || Under("Resources/UI"))
             {
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = false;
                 ti.maxTextureSize = 512;
+                return;
+            }
+            if (Under("Resources/Tiles"))   // letter tile faces on the 3D tower: mipmapped, clamped
+            {
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = 256;
                 return;
             }
             if (Under("Art/ThirdParty/Skies"))

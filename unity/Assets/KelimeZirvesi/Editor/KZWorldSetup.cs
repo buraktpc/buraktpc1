@@ -55,7 +55,7 @@ namespace KelimeZirvesi.EditorTools
             tower.tile = mats["Tile"];
             tower.flagCloth = mats["Flag"];
             tower.metal = mats["Metal"];
-            tower.font = KZSetup.Load<Font>("Fonts/Baloo2-Variable.ttf");
+            tower.font = KZSetup.Load<Font>("Fonts/Baloo2-ExtraBold.ttf");
             tower.chestPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "QuaterniusProps/Chest_Wood.fbx");
             tower.ledgeDecor = new[] { "Rock_1_A_Color1", "Bush_1_A_Color1", "Rock_3_B_Color1", "Grass_2_A_Color1" }
                 .Select(n => AssetDatabase.LoadAssetAtPath<GameObject>(Art + "KayKitForest/" + n + ".fbx")).Where(g => g != null).ToArray();
@@ -79,6 +79,7 @@ namespace KelimeZirvesi.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(GameScene));
             EditorSceneManager.SaveScene(scene, GameScene);
             KZSetup.AddToBuild(GameScene);
+            KZLook.Apply();
             // the tower game is the main scene: first in the build list
             var list = EditorBuildSettings.scenes.ToList();
             int idx = list.FindIndex(s => s.path == GameScene);

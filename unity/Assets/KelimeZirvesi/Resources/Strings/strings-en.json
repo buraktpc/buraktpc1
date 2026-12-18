@@ -215,5 +215,33 @@
    "Loyal Climber",
    "Log in 7 days in a row"
   ]
+ },
+ "eco": {
+  "collect": "Collect",
+  "bonusNoCoins": "Bonus word!",
+  "replayNote": "Replayed levels give a smaller reward.",
+  "noFreeHints": "No free bulbs left. You earn more as you clear levels.",
+  "line": {
+   "level": "Level reward",
+   "replay": "Replay",
+   "noHint": "No-hint bonus",
+   "threeStars": "Three-star bonus",
+   "milestone": "Milestone",
+   "freeHint": "Free hint"
+  },
+  "item": {
+   "hint_bulb": "Bulb",
+   "hint_magnifier": "Magnifier",
+   "hint_hammer": "Hammer",
+   "hint_compass": "Compass",
+   "hint_shuffle": "Shuffle",
+   "chest_bronze": "Bronze chest",
+   "chest_silver": "Silver chest",
+   "chest_gold": "Gold chest"
+  },
+  "hint": {
+   "bulb": "Bulb",
+   "bulbDesc": "Reveals one letter of the next word."
+  }
  }
 }

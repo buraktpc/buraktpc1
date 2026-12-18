@@ -30,6 +30,10 @@ namespace KelimeZirvesi.Core
         /// best completion time in ms, keyed "<lang>:<level>"
         public Dictionary<string, long> bestTimes = new Dictionary<string, long>();
         public long updatedAt;
+        // economy (Economy.cs): hint/chest counts, once-only reward keys, transaction log
+        public Dictionary<string, int> inventory = new Dictionary<string, int> { ["hint:bulb"] = 3 };
+        public HashSet<string> grants = new HashSet<string>();
+        public List<LedgerEntry> ledger = new List<LedgerEntry>();
 
         // ---------------------------------------------------------- JSON
         public string ToJson()
@@ -45,12 +49,17 @@ namespace KelimeZirvesi.Core
                 ["login"] = new Dictionary<string, object> { ["last"] = login.last, ["streak"] = login.streak, ["claimedDate"] = login.claimedDate },
                 ["stats"] = new Dictionary<string, object> {
                     ["wordsFound"] = stats.wordsFound, ["levelsCompleted"] = stats.levelsCompleted, ["bonusWords"] = stats.bonusWords, ["hintsUsed"] = stats.hintsUsed,
-                    ["mistakes"] = stats.mistakes, ["perfectLevels"] = stats.perfectLevels, ["playSeconds"] = stats.playSeconds, ["itemsBought"] = stats.itemsBought, ["bestStreak"] = stats.bestStreak },
+                    ["mistakes"] = stats.mistakes, ["perfectLevels"] = stats.perfectLevels, ["playSeconds"] = stats.playSeconds, ["itemsBought"] = stats.itemsBought, ["bestStreak"] = stats.bestStreak,
+                    ["noHintLevels"] = stats.noHintLevels, ["coinsEarned"] = stats.coinsEarned, ["diamondsEarned"] = stats.diamondsEarned },
                 ["achievements"] = achievements,
                 ["collection"] = collection.ToDictionary(k => k.Key.ToString(), k => (object)k.Value),
                 ["chests"] = chests, ["tutorialSeen"] = tutorialSeen,
                 ["bestTimes"] = bestTimes.ToDictionary(k => k.Key, k => (object)k.Value),
                 ["updatedAt"] = updatedAt,
+                ["inventory"] = inventory.ToDictionary(k => k.Key, k => (object)k.Value),
+                ["grants"] = grants.ToList(),
+                ["ledger"] = ledger.Select(e => (object)new Dictionary<string, object> {
+                    ["t"] = e.time, ["i"] = e.item, ["a"] = e.amount, ["b"] = e.after, ["r"] = e.reason, ["k"] = e.key }).ToList(),
             };
             return MiniJson.Write(d);
         }
@@ -92,7 +101,8 @@ namespace KelimeZirvesi.Core
             var sx = obj(r, "stats");
             s.stats = new Stats {
                 wordsFound = get(sx, "wordsFound", 0), levelsCompleted = get(sx, "levelsCompleted", 0), bonusWords = get(sx, "bonusWords", 0), hintsUsed = get(sx, "hintsUsed", 0),
-                mistakes = get(sx, "mistakes", 0), perfectLevels = get(sx, "perfectLevels", 0), playSeconds = get(sx, "playSeconds", 0.0), itemsBought = get(sx, "itemsBought", 0), bestStreak = get(sx, "bestStreak", 0) };
+                mistakes = get(sx, "mistakes", 0), perfectLevels = get(sx, "perfectLevels", 0), playSeconds = get(sx, "playSeconds", 0.0), itemsBought = get(sx, "itemsBought", 0), bestStreak = get(sx, "bestStreak", 0),
+                noHintLevels = get(sx, "noHintLevels", 0), coinsEarned = get(sx, "coinsEarned", 0L), diamondsEarned = get(sx, "diamondsEarned", 0L) };
             s.achievements = strs(r.TryGetValue("achievements", out var av) ? av : null) ?? s.achievements;
             foreach (var kv in obj(r, "collection") ?? new Dictionary<string, object>())
                 if (TextUtil.TryParse(kv.Key, out var l)) s.collection[l] = strs(kv.Value) ?? new List<string>();
@@ -100,6 +110,17 @@ namespace KelimeZirvesi.Core
             s.tutorialSeen = strs(r.TryGetValue("tutorialSeen", out var tv) ? tv : null) ?? s.tutorialSeen;
             foreach (var kv in obj(r, "bestTimes") ?? new Dictionary<string, object>()) s.bestTimes[kv.Key] = Convert.ToInt64(kv.Value);
             s.updatedAt = get(r, "updatedAt", 0L);
+            var inv = obj(r, "inventory");
+            if (inv != null)
+            {
+                s.inventory.Clear();
+                foreach (var kv in inv) s.inventory[kv.Key] = Math.Max(0, Convert.ToInt32(kv.Value));
+            }
+            s.grants = new HashSet<string>(strs(r.TryGetValue("grants", out var gv) ? gv : null) ?? new List<string>());
+            if (r.TryGetValue("ledger", out var lv) && lv is List<object> ll)
+                s.ledger = ll.OfType<Dictionary<string, object>>().Select(e => new LedgerEntry {
+                    time = get(e, "t", 0L), item = get(e, "i", ""), amount = get(e, "a", 0), after = get(e, "b", 0), reason = get(e, "r", ""), key = get<string>(e, "k", null) }).ToList();
+            s.coins = Math.Max(0, s.coins); s.diamonds = Math.Max(0, s.diamonds);
             return s;
         }
     }

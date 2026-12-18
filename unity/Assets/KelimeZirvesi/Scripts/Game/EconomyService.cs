@@ -1,0 +1,103 @@
+// Unity side of the economy: owns the save, the wallet, the hint inventory and the reward manager,
+// and keeps them on disk (EconomySaveSystem). One instance for the whole app (DontDestroyOnLoad).
+// The save is written to persistentDataPath as a checksummed KZ1 code, with the previous good
+// copy kept as a backup; a corrupt file falls back to the backup instead of wiping progress.
+using System;
+using System.IO;
+using KelimeZirvesi.Core;
+using UnityEngine;
+
+namespace KelimeZirvesi.Game
+{
+    public class FileSaveStorage : ISaveStorage
+    {
+        readonly string path, backup;
+        public FileSaveStorage(string dir)
+        {
+            path = Path.Combine(dir, "save.kz");
+            backup = Path.Combine(dir, "save.bak.kz");
+        }
+
+        public string Load() => Decode(Read(path)) ?? Decode(Read(backup));
+
+        public void Store(string json)
+        {
+            string code = $"KZ1.{SaveStore.Checksum(json)}.{Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json))}";
+            string tmp = path + ".tmp";
+            File.WriteAllText(tmp, code);
+            if (File.Exists(path))
+            {
+                if (Decode(Read(path)) != null) File.Copy(path, backup, true);   // keep the last good save
+                File.Delete(path);
+            }
+            File.Move(tmp, path);
+        }
+
+        static string Read(string p) { try { return File.Exists(p) ? File.ReadAllText(p) : null; } catch { return null; } }
+
+        static string Decode(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return null;
+            var parts = code.Trim().Split(new[] { '.' }, 3);
+            if (parts.Length != 3 || parts[0] != "KZ1") return null;
+            try
+            {
+                string json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts[2]));
+                return SaveStore.Checksum(json) == parts[1] ? json : null;
+            }
+            catch { return null; }
+        }
+    }
+
+    public class EconomyService : MonoBehaviour
+    {
+        static EconomyService instance;
+        public static EconomyService Instance
+        {
+            get
+            {
+                if (instance == null)
+                {
+                    var go = new GameObject("KZ Economy");
+                    DontDestroyOnLoad(go);
+                    instance = go.AddComponent<EconomyService>();
+                    instance.Init();
+                }
+                return instance;
+            }
+        }
+
+        public SaveStore Store { get; private set; }
+        public Wallet Wallet { get; private set; }
+        public HintInventory Hints { get; private set; }
+        public RewardManager Rewards { get; private set; }
+        public EconomyConfig Config { get; private set; }
+
+        float flushAt = -1;
+
+        void Init()
+        {
+            Config = EconomyConfig.FromJson(Resources.Load<TextAsset>("Economy/economy")?.text);
+            Store = new SaveStore(new FileSaveStorage(Application.persistentDataPath));
+            Wallet = new Wallet(Store);
+            Hints = new HintInventory(Wallet, Config);
+            Rewards = new RewardManager(Store, Wallet, Config);
+            Store.Changed += () => { if (flushAt < 0) flushAt = Time.unscaledTime + 0.5f; };
+        }
+
+        void Update()
+        {
+            if (flushAt >= 0 && Time.unscaledTime >= flushAt) Flush();
+            Store.Data.stats.playSeconds += Time.unscaledDeltaTime;
+        }
+
+        public void Flush()
+        {
+            flushAt = -1;
+            try { Store.Flush(); } catch (Exception e) { Debug.LogError("Kelime Zirvesi: save failed: " + e.Message); }
+        }
+
+        void OnApplicationPause(bool paused) { if (paused) Flush(); }
+        void OnApplicationQuit() => Flush();
+    }
+}

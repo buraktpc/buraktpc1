@@ -57,7 +57,7 @@ namespace KelimeZirvesi.EditorTools
             go.AddComponent<AudioSource>();
             var screen = go.AddComponent<WheelPlayScreen>();
 
-            root.font = Load<Font>("Fonts/Baloo2-Variable.ttf");
+            root.font = Load<Font>("Fonts/Baloo2-ExtraBold.ttf");
             root.theme = FindTheme();
 
             screen.iconShuffle = Load<Texture2D>("Art/ThirdParty/GameIcons/lorc_cycle.png");

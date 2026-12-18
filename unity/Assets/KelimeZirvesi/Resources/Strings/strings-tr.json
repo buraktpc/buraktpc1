@@ -215,5 +215,33 @@
    "Sadık Dağcı",
    "7 gün üst üste giriş yap"
   ]
+ },
+ "eco": {
+  "collect": "Topla",
+  "bonusNoCoins": "Bonus kelime!",
+  "replayNote": "Tekrar oynanan bölümde daha küçük ödül verilir.",
+  "noFreeHints": "Ücretsiz ampulün kalmadı. Bölüm geçtikçe yenileri birikir.",
+  "line": {
+   "level": "Bölüm ödülü",
+   "replay": "Tekrar oynama",
+   "noHint": "İpucusuz bonus",
+   "threeStars": "Üç yıldız bonusu",
+   "milestone": "Kilometre taşı",
+   "freeHint": "Ücretsiz ipucu"
+  },
+  "item": {
+   "hint_bulb": "Ampul",
+   "hint_magnifier": "Büyüteç",
+   "hint_hammer": "Çekiç",
+   "hint_compass": "Pusula",
+   "hint_shuffle": "Karma",
+   "chest_bronze": "Bronz sandık",
+   "chest_silver": "Gümüş sandık",
+   "chest_gold": "Altın sandık"
+  },
+  "hint": {
+   "bulb": "Ampul",
+   "bulbDesc": "Sıradaki kelimenin bir harfini açar."
+  }
  }
 }

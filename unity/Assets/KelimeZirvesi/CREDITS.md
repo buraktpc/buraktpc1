@@ -20,6 +20,9 @@ Bu klasöre yalnızca yeniden dağıtımına izin verilen (CC0) paketler kondu; 
 | `Art/ThirdParty/KayKitAdventurers` | KayKit Adventurers 2.0 (Free) | Kay Lousberg | 6 stilize maceracı karakter (ortak Rig_Medium iskeleti), temel animasyonlar ve birkaç eşya. CC0. |
 | `Audio/Sfx` | 400+ Sounds Pack | Chequered Ink (ci.itch.io) | Seçilmiş 47 ses, mono OGG'ye çevrildi (`letter_1..9` = Match Three ksilofon notaları). |
 
+| `Resources/UI` | Oyunun kendi arayüz görselleri (butonlar, jetonlar, kart, altın, elmas, sandık, kalp, yıldız) | Kelime Zirvesi (kodla üretildi) | CC0. |
+| `Resources/Tiles` | Word Tiles Graphics Pack'ten 4 taş (yukarıdaki satırla aynı paket) | Chequered Ink | Kuledeki 3D harf taşlarının yüzü. |
+
 Web sürümündeki modeller (Quaternius Universal Animation Library ve Stylized Nature MegaKit) de CC0'dır, bkz. `public/models/LICENSE.txt`.
 
 ## CC0 olmayan ama yeniden dağıtılabilen
@@ -27,4 +30,4 @@ Web sürümündeki modeller (Quaternius Universal Animation Library ve Stylized 
 | Klasör | Paket | Üretici | Lisans | Not |
 |---|---|---|---|---|
 | `Art/ThirdParty/GameIcons` | game-icons.net (39 ikon, 256 px beyaz PNG'ye çevrildi) | Lorc, Delapouite, Skoll, Zeromancer (game-icons.net) | CC BY 3.0, **oyunun künye ekranında isim verilmeli** | Joker, güçlendirici, sandık, ayar, menü ikonları. |
-| `Fonts` | Nunito, Baloo 2 (Google Fonts) | The Nunito Project Authors, The Baloo 2 Project Authors | SIL Open Font License 1.1 (`OFL-*.txt`) | Türkçe dahil 9 dilin tüm harflerini içeriyor (kontrol edildi). Fredoka Türkçe ğ/ş/İ içermediği için alınmadı. |
+| `Fonts` | Nunito, Baloo 2 (Google Fonts; `Baloo2-ExtraBold.ttf` değişken dosyadan wght=800 ile üretilen kopya) | The Nunito Project Authors, The Baloo 2 Project Authors | SIL Open Font License 1.1 (`OFL-*.txt`) | Türkçe dahil 9 dilin tüm harflerini içeriyor (kontrol edildi). Fredoka Türkçe ğ/ş/İ içermediği için alınmadı. |

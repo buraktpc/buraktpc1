@@ -38,10 +38,7 @@ namespace KelimeZirvesi.UI
             style.flexGrow = 1;
             pickingMode = PickingMode.Position;
 
-            disc = Abs(new VisualElement());
-            disc.style.backgroundColor = new Color(1f, 1f, 1f, 0.82f);
-            disc.style.borderTopWidth = disc.style.borderBottomWidth = disc.style.borderLeftWidth = disc.style.borderRightWidth = 6;
-            SetBorderColor(disc, new Color(1f, 1f, 1f, 0.95f));
+            disc = Abs(new VisualElement()).Image("wheel_disc");
             Add(disc);
 
             lineLayer = Abs(new VisualElement());
@@ -52,8 +49,7 @@ namespace KelimeZirvesi.UI
             trail.style.opacity = 0.75f;
             lineLayer.Add(trail);
 
-            centre = Abs(new VisualElement());
-            centre.style.backgroundColor = new Color(0.3f, 0.72f, 0.35f);
+            centre = Abs(new VisualElement()).Image("round_blue");
             centre.style.display = DisplayStyle.None;
             centreIcon = Abs(new VisualElement());
             centreIcon.style.left = Length.Percent(22); centreIcon.style.top = Length.Percent(22);
@@ -86,7 +82,7 @@ namespace KelimeZirvesi.UI
                 l.pickingMode = PickingMode.Ignore;
                 l.style.flexGrow = 1;
                 l.style.unityTextAlign = TextAnchor.MiddleCenter;
-                l.style.unityFontStyleAndWeight = FontStyle.Bold;
+                l.style.unityFontStyleAndWeight = FontStyle.Normal;
                 l.style.marginLeft = l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0;
                 l.style.paddingLeft = l.style.paddingRight = l.style.paddingTop = l.style.paddingBottom = 0;
                 t.Add(l);
@@ -214,8 +210,8 @@ namespace KelimeZirvesi.UI
             {
                 WheelInput.SlotPosition(i, Input.Count, ring, out float x, out float y);
                 Place(tiles[i], mid + new Vector2(x, y), tile);
-                tiles[i].style.borderTopWidth = tiles[i].style.borderBottomWidth = tiles[i].style.borderLeftWidth = tiles[i].style.borderRightWidth = Mathf.Max(3, tile * 0.05f);
-                labels[i].style.fontSize = tile * 0.56f;
+                tiles[i].style.paddingBottom = tile * 0.09f;   // the token art's bottom lip
+                labels[i].style.fontSize = tile * 0.6f;
             }
             Refresh();
         }
@@ -231,9 +227,10 @@ namespace KelimeZirvesi.UI
             for (int i = 0; i < tiles.Count; i++)
             {
                 bool sel = Input.Selected(i);
-                tiles[i].style.backgroundColor = sel ? Accent : i == hintSlot ? Hint : Cream;
+                tiles[i].Image(sel ? "token_orange" : i == hintSlot ? "token_gold" : "token_cream");
                 labels[i].style.color = sel ? Color.white : Ink;
-                SetBorderColor(tiles[i], sel ? new Color(0.8f, 0.38f, 0.08f) : new Color(0.87f, 0.78f, 0.64f));
+                labels[i].style.unityTextOutlineWidth = sel ? 3 : 0;
+                labels[i].style.unityTextOutlineColor = new Color(0.5f, 0.2f, 0.02f);
             }
             centre.style.display = Input.Tapping ? DisplayStyle.Flex : DisplayStyle.None;
             RefreshLines();
@@ -262,7 +259,7 @@ namespace KelimeZirvesi.UI
 
         void Stretch(VisualElement bar, Vector2 a, Vector2 b)
         {
-            float th = Mathf.Max(8, tile * 0.16f);
+            float th = Mathf.Max(10, tile * 0.2f);
             Vector2 d = b - a;
             bar.style.left = a.x;
             bar.style.top = a.y - th / 2;
@@ -277,6 +274,8 @@ namespace KelimeZirvesi.UI
             var b = Abs(new VisualElement());
             b.pickingMode = PickingMode.Ignore;
             b.style.backgroundColor = Accent;
+            b.style.borderTopWidth = b.style.borderBottomWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 3;
+            SetBorderColor(b, new Color(1f, 0.95f, 0.85f, 0.9f));
             b.style.transformOrigin = new TransformOrigin(Length.Percent(0), Length.Percent(50), 0);
             return b;
         }
