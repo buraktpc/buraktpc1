@@ -1,16 +1,19 @@
 import { DEFAULT_EQUIP, ITEMS, type Category } from './catalog';
 import { EMPTY_STATS, questsFor, todayKey, type QuestState, type Stats } from './progression';
-import type { Lang } from './text';
+import { LANGS, type Lang } from './text';
 
 export interface SaveData {
   v: 1;
+  /** puzzle (word) language */
   lang: Lang;
+  /** interface language */
+  uiLang: Lang;
   coins: number;
   /** stars per level id, per language (0/absent = not completed) */
   stars: Record<Lang, Record<number, number>>;
   owned: string[];
   equipped: Record<Category, string>;
-  settings: { music: boolean; sfx: boolean; vibration: boolean };
+  settings: { music: boolean; sfx: boolean; vibration: boolean; quality: 'high' | 'low' };
   daily: { date: string; quests: QuestState[] };
   login: { last: string; streak: number; claimedDate: string };
   stats: Stats;
@@ -23,25 +26,28 @@ export interface SaveData {
 
 const KEY = 'kelime-zirvesi-save-v1';
 
-function detectLang(): Lang {
-  const l = (typeof navigator !== 'undefined' ? navigator.language : 'tr').toLowerCase();
-  return l.startsWith('tr') ? 'tr' : 'en';
+function defaultQuality(): 'high' | 'low' {
+  if (typeof navigator === 'undefined') return 'high';
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+  return (navigator.hardwareConcurrency ?? 4) < 4 || mem < 3 ? 'low' : 'high';
 }
+const perLang = <T>(make: () => T) => Object.fromEntries(LANGS.map((l) => [l, make()])) as Record<Lang, T>;
 
 export function freshSave(): SaveData {
   return {
     v: 1,
-    lang: detectLang(),
+    lang: 'tr',      // Turkish by default; other languages are optional extras
+    uiLang: 'tr',
     coins: 100,
-    stars: { tr: {}, en: {} },
+    stars: perLang(() => ({})),
     owned: ITEMS.filter((i) => i.price === 0).map((i) => i.id),
     equipped: { ...DEFAULT_EQUIP },
-    settings: { music: true, sfx: true, vibration: true },
+    settings: { music: true, sfx: true, vibration: true, quality: defaultQuality() },
     daily: { date: todayKey(), quests: questsFor(todayKey()) },
     login: { last: '', streak: 0, claimedDate: '' },
     stats: { ...EMPTY_STATS },
     achievements: [],
-    collection: { tr: [], en: [] },
+    collection: perLang(() => [] as string[]),
     chests: [],
     tutorialSeen: [],
     updatedAt: Date.now(),
@@ -57,6 +63,8 @@ export function migrate(raw: unknown): SaveData {
     ...base,
     ...r,
     v: 1,
+    lang: LANGS.includes(r.lang as Lang) ? (r.lang as Lang) : 'tr',
+    uiLang: LANGS.includes(r.uiLang as Lang) ? (r.uiLang as Lang) : (LANGS.includes(r.lang as Lang) ? (r.lang as Lang) : 'tr'),
     stars: { ...base.stars, ...(r.stars ?? {}) },
     equipped: { ...base.equipped, ...(r.equipped ?? {}) },
     settings: { ...base.settings, ...(r.settings ?? {}) },
@@ -97,9 +105,10 @@ export class SaveStore {
   onChange(fn: () => void) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
 
   reset() {
-    const lang = this.data.lang;
+    const { lang, uiLang } = this.data;
     this.data = freshSave();
     this.data.lang = lang;
+    this.data.uiLang = uiLang;
     this.update(() => {});
     this.flush();
   }

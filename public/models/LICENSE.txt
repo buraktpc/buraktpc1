@@ -1,0 +1,2 @@
+All models in this folder are by Quaternius (https://quaternius.com), released under CC0 1.0 Universal (public domain).
+Source packs: Universal Animation Library, Stylized Nature MegaKit.

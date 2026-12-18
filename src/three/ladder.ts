@@ -63,7 +63,8 @@ export class Ladder3D {
       const [tileGeo, faceGeo] = tileGeos(TILE);
       const x0 = TILES_CX - ((w.length - 1) * gap) / 2;
       for (let p = 0; p < w.length; p++) {
-        const mat = new THREE.MeshStandardMaterial({ color: theme.tile, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.85 });
+        // Empty slots are darker so the word's length reads clearly against any backdrop.
+        const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.tile).multiplyScalar(0.22), roughness: 0.45, metalness: 0.05 });
         const body = new THREE.Mesh(tileGeo, mat);
         body.position.set(x0 + p * gap, y + 0.13 + TILE / 2, 0.22);
         body.castShadow = true;
@@ -101,7 +102,6 @@ export class Ladder3D {
     const t = this.rungs[i]?.tiles[p];
     if (!t || t.state === 'found') return;
     t.state = state; t.anim = 1; t.face.visible = true;
-    t.mat.opacity = 1;
     t.mat.color.set(state === 'found' ? this.theme.tileFound : '#fff6d6');
   }
 

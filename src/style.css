@@ -16,7 +16,7 @@ button { font-family: inherit; color: inherit; border: 0; cursor: pointer; }
 #loading { position: absolute; inset: 0; display: grid; place-content: center; gap: 16px; background: linear-gradient(#5d9fd6, #e6f2fb); transition: opacity .5s; z-index: 50; }
 #loading.done { opacity: 0; pointer-events: none; }
 .ld-peak { font-size: 64px; color: #fff; text-align: center; text-shadow: 0 4px 0 #7d8ea6; }
-.ld-bar { width: 160px; height: 10px; background: #fff6; border-radius: 9px; overflow: hidden; } .ld-bar i { display: block; height: 100%; width: 60%; background: var(--gold2); animation: ld 1s infinite alternate; }
+.ld-bar { width: 160px; height: 10px; background: #fff6; border-radius: 9px; overflow: hidden; } .ld-bar i { display: block; height: 100%; width: 0; background: var(--gold2); transition: width .2s; }
 @keyframes ld { from { width: 20% } to { width: 100% } }
 #rotate { display: none; }
 @media (orientation: landscape) and (max-height: 500px) { #rotate { display: grid; position: fixed; inset: 0; place-content: center; font-size: 48px; background: #10151f; color: #fff; z-index: 99; } }
@@ -97,6 +97,7 @@ button { font-family: inherit; color: inherit; border: 0; cursor: pointer; }
 .switch { width: 56px; height: 32px; border-radius: 99px; background: #c9ced6; position: relative; transition: background .2s; }
 .switch i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 2px 4px #0003; }
 .switch.on { background: var(--green); } .switch.on i { left: 27px; }
+.lang-select { appearance: none; -webkit-appearance: none; font: inherit; font-weight: 800; font-size: 14px; color: var(--ink, #3b2a1a); padding: 6px 30px 6px 12px; border-radius: 12px; border: 0; background: #0000000d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23866' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center; max-width: 52%; }
 .seg { display: flex; background: #0001; border-radius: 12px; padding: 3px; } .seg button { padding: 4px 10px; border-radius: 10px; background: none; font-weight: 800; } .seg button.on { background: #fff; box-shadow: 0 2px 4px #0002; }
 
 /* ---------- map ---------- */

@@ -4,9 +4,10 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@fontsource/baloo-2/latin-ext-800.css';
 import './style.css';
 import { SaveStore } from './core/save';
-import { setLang, getLang, S } from './i18n';
+import { setLang, getLang, setUiLang, S } from './i18n';
 import { audio } from './audio';
 import { Stage } from './three/stage';
+import { assets } from './three/assets';
 import { Rewards } from './app/rewards';
 import { GameController } from './app/game';
 import { simulatedAds } from './app/ads';
@@ -27,14 +28,15 @@ class App implements Nav {
 
   constructor() {
     setLang(this.store.data.lang);
-    document.documentElement.lang = this.store.data.lang;
+    setUiLang(this.store.data.uiLang);
+    document.documentElement.lang = this.store.data.uiLang;
     audio.setMusic(this.store.data.settings.music);
     audio.setSfx(this.store.data.settings.sfx);
-    this.stage = new Stage(document.getElementById('scene') as HTMLCanvasElement, this.store.data.equipped);
+    this.stage = new Stage(document.getElementById('scene') as HTMLCanvasElement, this.store.data.equipped, this.store.data.settings.quality);
     this.game = new GameController(this.stage, this.store, this.rewards, simulatedAds, {
       toMap: () => this.open('map'), toMenu: () => this.open('menu'), refreshCoins: () => this.refreshCoins(),
     });
-    this.rewards.onAchievement = (a) => setTimeout(() => toast(`${a.icon} ${S().achUnlocked} ${a.name[getLang()]}`, 'good'), 600);
+    this.rewards.onAchievement = (a) => setTimeout(() => toast(`${a.icon} ${S().achUnlocked} ${S().ach[a.id][0]}`, 'good'), 600);
     this.stage.onFrame = (dt) => { if (this.current === 'game') this.rewards.addPlayTime(dt); };
     // Show the world the player is currently in behind the menus.
     this.showBackdrop();
@@ -90,8 +92,15 @@ class App implements Nav {
   setLang(l: Lang) {
     this.store.update((d) => { d.lang = l; });
     setLang(l);
-    document.documentElement.lang = l;
     this.showBackdrop();
+    this.open(this.current === 'game' ? 'menu' : (this.current as Parameters<Nav['open']>[0]));
+  }
+
+  setUiLang(l: Lang) {
+    this.store.update((d) => { d.uiLang = l; });
+    setUiLang(l);
+    document.documentElement.lang = l;
+    document.title = S().title;
     this.open(this.current === 'game' ? 'menu' : (this.current as Parameters<Nav['open']>[0]));
   }
 
@@ -100,15 +109,24 @@ class App implements Nav {
     if (this.current === 'game') this.game.updateHud();
   }
 
+  setQuality(q: 'high' | 'low') {
+    this.store.update((d) => { d.settings.quality = q; });
+    this.stage.setQuality(q);
+    this.open('settings');
+  }
+
   equipChanged() { this.stage.climber.rebuild(this.store.data.equipped); }
 }
 
-function boot() {
+async function boot() {
+  const bar = document.querySelector<HTMLElement>('#loading .ld-bar i');
+  assets.onProgress = (p) => { if (bar) bar.style.width = `${Math.round(p * 100)}%`; };
   try {
+    await assets.ready;
     new App();
   } catch (e) {
     console.error(e);
     document.getElementById('ui')!.append(h('div', { class: 'fatal' }, 'WebGL başlatılamadı / WebGL unavailable'));
   }
 }
-boot();
+void boot();

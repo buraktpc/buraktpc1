@@ -23,8 +23,10 @@ async function run(viewport, label) {
   p.on('console', (m) => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`); });
   const shot = async (n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${label}-${n}.png` }); };
   await p.goto(URL);
-  await p.waitForSelector('[data-testid=menu]');
+  await p.waitForSelector('[data-testid=menu]', { timeout: 120000 });
   await p.waitForTimeout(1200);
+  // The software GPU in CI is slow: only the phone run renders with full effects.
+  if (label !== 'phone') await p.evaluate(() => window.__game.app.stage.setQuality('low'));
   const login = p.locator('[data-testid=login] .btn');
   if (await login.count()) { await login.click(); ok('daily login reward claimed'); }
   await p.waitForTimeout(400);
@@ -59,7 +61,7 @@ async function run(viewport, label) {
     }
     await p.click('.round-btn.submit');
   }
-  async function waitIdle() { await p.waitForFunction(() => !window.__game.app.stage.climber.busy, null, { timeout: 15000 }); }
+  async function waitIdle() { await p.waitForFunction(() => !window.__game.app.stage.climber.busy, null, { timeout: 90000 }); }
 
   // ---- level 1 -------------------------------------------------------
   await p.click('[data-testid=play]', { force: true });
@@ -92,7 +94,7 @@ async function run(viewport, label) {
   s.climbed >= 0 ? ok(`climbed to rung ${s.climbed} via tap mode`) : fail('did not climb');
   await shot('level1-climbed');
   for (let i = 0; i < s.words.length; i++) if (!s.found[i]) { await dragWord(s.words[i]); await p.waitForTimeout(200); }
-  await p.waitForSelector('[data-testid=complete]', { timeout: 15000 });
+  await p.waitForSelector('[data-testid=complete]', { timeout: 90000 });
   ok('level 1 complete dialog');
   await p.waitForTimeout(1200);
   await shot('level1-complete');
@@ -116,7 +118,7 @@ async function run(viewport, label) {
   s.found[0] && s.climbed === 0 ? ok('auto-complete hint solved rung and climbed') : fail('solve hint');
   await shot('level2-hint');
   for (let i = 0; i < s.words.length; i++) if (!s.found[i]) { await dragWord(s.words[i]); await p.waitForTimeout(150); }
-  await p.waitForSelector('[data-testid=complete]', { timeout: 15000 });
+  await p.waitForSelector('[data-testid=complete]', { timeout: 90000 });
   ok('level 2 complete');
 
   // ---- jump to a later world to check rendering --------------------------
@@ -156,10 +158,23 @@ async function run(viewport, label) {
   cur === '3' ? ok('map shows level 3 as current') : fail(`map current = ${cur} (${unlocked})`);
   // switch to English and back
   await p.evaluate(() => window.__game.app.open('settings'));
-  await p.click('[data-testid=lang-en]');
-  await p.waitForTimeout(400);
+  const uiDefault = await p.evaluate(() => document.documentElement.lang);
+  uiDefault === 'tr' ? ok('interface defaults to Turkish') : fail(`ui lang ${uiDefault}`);
+  await p.selectOption('[data-testid=word-lang]', 'en');
+  await p.waitForTimeout(600);
   const en = await p.evaluate(() => window.__game.app.store.unlocked('en'));
-  en === 1 ? ok('English has its own progress') : fail('lang progress');
+  en === 1 ? ok('English words have their own progress') : fail('lang progress');
+  for (const l of ['de', 'es', 'fr', 'it', 'pt', 'nl', 'pl']) {
+    await p.selectOption('[data-testid=word-lang]', l);
+    await p.waitForTimeout(300);
+  }
+  await p.selectOption('[data-testid=ui-lang]', 'en');
+  await p.waitForTimeout(400);
+  const title = await p.locator('[data-testid=settings] h1').first().textContent().catch(() => '');
+  /Settings/i.test(title ?? '') ? ok('interface switches to English') : fail(`ui title ${title}`);
+  await p.selectOption('[data-testid=ui-lang]', 'tr');
+  await p.selectOption('[data-testid=word-lang]', 'tr');
+  await p.waitForTimeout(400);
   await ctx.close();
 }
 

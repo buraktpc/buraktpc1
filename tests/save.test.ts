@@ -38,7 +38,10 @@ describe('save + rewards', () => {
   it('migrates partial saves', () => {
     const d = migrate({ coins: 5, settings: { music: false } });
     expect(d.coins).toBe(5);
-    expect(d.settings).toEqual({ music: false, sfx: true, vibration: true });
+    expect(d.settings).toMatchObject({ music: false, sfx: true, vibration: true });
+    expect(['high', 'low']).toContain(d.settings.quality);
+    expect(d.uiLang).toBe('tr');
+    expect(d.lang).toBe('tr');
     expect(d.owned).toContain('outfit_red');
   });
 

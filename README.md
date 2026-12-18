@@ -30,17 +30,19 @@ npx cap open ios       # Xcode (macOS) → Run / Archive
 |---|---|
 | Ana menü, bölüm haritası, bölüm tamamlama | ✅ çalışıyor |
 | Harf çarkı: sürükleme **ve** tek tek dokunup ✓ ile gönderme, geri sürükleyince silme, karıştırma, silme | ✅ |
-| Kelime doğrulama (TR/EN normalizasyonu: İ/ı, Ç Ğ Ö Ş Ü, noktalama, şapkalı harfler) | ✅ |
+| Kelime doğrulama (her dil için normalizasyon: İ/ı, Ç Ğ Ö Ş Ü, ä ö ü, ñ, ą ć ę ł ń ó ś ź ż, şapkalı harfler) | ✅ |
 | Merdiven: kelime başına bir basamak; dağcı yalnızca alttan kesintisiz çözülen basamaklara tırmanır | ✅ |
-| 5 dünya × 12 bölüm × 2 dil = 120 doğrulanmış bölüm (Karlı Dağlar, Yeşil Orman, Çöl, Volkanik, Gökyüzü Adaları) | ✅ |
+| 5 dünya × 12 bölüm × 9 dil = 540 doğrulanmış bölüm (Karlı Dağlar, Yeşil Orman, Çöl, Volkanik, Gökyüzü Adaları) | ✅ |
+| Diller: arayüz varsayılan olarak **Türkçe**; ekstra olarak English, Deutsch, Español, Français, Italiano, Português, Nederlands, Polski. Arayüz dili ve kelime dili Ayarlar'dan ayrı ayrı seçilir, her kelime dilinin kendi ilerlemesi var | ✅ |
 | Zorluk eğrisi: öğretici → kolay → orta → zor (çark 4→7 harf, 2→7 basamak, can 5→3, ücretsiz ipucu 3→1) | ✅ |
 | İpuçları: harf aç, ilk harf, doğru harf önerisi, kelimeyi tamamla, ekstra can (ücretsiz / altın / reklam) | ✅ |
 | Bonus kelimeler (sözlükte olan ama merdivende olmayan kelimeler) altın kazandırır | ✅ |
 | Yıldız (hata/ipucu sayısına göre), altın, hazine sandıkları, günlük görevler, 7 günlük giriş ödülü, 11 başarım | ✅ |
 | Mağaza: kıyafet, çanta, ekipman, görünüm, çark teması (3D karakterde anında görünür) | ✅ |
-| İstatistik, kelime koleksiyonu, ayarlar (müzik/ses/titreşim/dil), ilerleme sıfırlama | ✅ |
+| İstatistik, kelime koleksiyonu, ayarlar (müzik/ses/titreşim/arayüz dili/kelime dili/grafik kalitesi), ilerleme sıfırlama | ✅ |
 | Otomatik kayıt (cihazda), çevrimdışı oynanış | ✅ |
-| 3D: prosedürel dünyalar, gölgeler, sis, kar/kıvılcım/ateş böceği parçacıkları, animasyonlu dağcı (bekleme, etrafa bakma, tırmanma, sevinme, üzülme, kayma, düşme, zirve kutlaması), konfeti | ✅ |
+| 3D: gerçek 3D modeller (ağaç, kaya, bitki, çiçek, mantar), gürültüyle üretilmiş arazi ve dağlar, rüzgârda sallanan yapraklar, bulutlu gökyüzü, gökyüzünden görüntü tabanlı aydınlatma, yumuşak gölgeler, bloom (Yüksek kalite), lav akıntıları, uçan adalar | ✅ |
+| Dağcı: iskeletli, rigli karakter ve gerçek animasyon klipleri (bekleme, etrafa bakma, tırmanma, sevinme, ağlama, darbe, düşme, kalkma, takla, dans); kıyafet renkleri, bere/şapka, atkı, sırt çantası ve ekipman kemiklere bağlı | ✅ |
 | Ses: tamamen sentezlenmiş efektler ve her dünyaya özgü ortam müziği (dosya yok) | ✅ |
 
 ### Gerçek servise bağlanması gerekenler
@@ -80,18 +82,45 @@ Kaynaklar: Türkçe sözlük başlıkları (CanNuhlar/Turkce-Kelime-Listesi), İ
 Listeleri yeniden üretmek için bu dosyaları bir klasöre indirip
 `node scripts/build-wordlists.mjs <klasör>` ve ardından `npm run levels` çalıştırın.
 
-### Yeni dil eklemek (DE / ES / FR)
+Diğer diller için sözlükler `dictionary-<dil>` (hunspell) npm paketlerinden alınır:
+`node scripts/build-wordlists.mjs <indirme klasörü> <hunspell node_modules>` (`LANGS=de,es` ile
+belirli dilleri seçebilirsiniz).
 
-1. `src/core/text.ts`: `Lang` tipine ve `ALPHABET`'e dili ekleyin.
-2. Kelime listelerini üretin, `generate-levels.mjs` içine dili ekleyin.
-3. `src/core/levels.ts` içine JSON'u kaydedin.
-4. `src/i18n.ts` içine çeviri bloğunu ekleyin.
+### Yeni dil eklemek
+
+1. `src/core/text.ts`: `Lang` tipine, `LANGS`, `LANG_INFO` ve `ALPHABET`'e dili ekleyin.
+2. `scripts/blocklist.mjs` içine engel listesini ekleyin, kelime listelerini üretip `npm run levels` çalıştırın
+   (`src/data/levels-<dil>.json` otomatik yüklenir).
+3. `src/i18n.ts` içine çeviri bloğunu ekleyin.
+
+## 3D modeller
+
+`public/models/` içindeki modeller [Quaternius](https://quaternius.com) tarafından **CC0** (kamu malı)
+lisansıyla yayınlanmıştır: *Universal Animation Library* (karakter ve animasyonlar) ve
+*Stylized Nature MegaKit* (doğa modelleri). Mobil için küçültülüp sıkıştırılmıştır
+(meshopt + WebP, toplam ~5 MB):
+
+```bash
+node scripts/build-assets.mjs <quaternius klasörü>   # climber.glb + nature.glb üretir
+```
+
+Ayarlar → Grafik: **Yüksek** (yumuşak gölge, bloom, MSAA) veya **Düşük** (eski/zayıf telefonlar).
+İlk açılışta cihaza göre otomatik seçilir.
+
+## Lisanslar
+
+- Kod: proje sahibine ait.
+- 3D modeller: CC0 (Quaternius).
+- Kelime listeleri türetildikleri kaynakların lisanslarını taşır: hermitdave/FrequencyWords (MIT,
+  OpenSubtitles verisi), SCOWL (serbest lisans), hunspell sözlükleri: `dictionary-de` ve `dictionary-it`
+  GPL, `dictionary-es`/`-fr`/`-pt`/`-nl`/`-pl` MPL/LGPL/BSD. Yayından önce mağaza politikanıza uygun
+  olduğunu kontrol edin.
 
 ## Proje yapısı
 
 ```
 src/core/     saf oyun mantığı (merdiven, metin, kayıt, katalog, ilerleme) – UI'dan bağımsız, test edilir
-src/three/    3D sahne: stage (kamera/ışık/parçacık), environment (5 dünya), ladder, climber, textures
+src/three/    3D sahne: stage (kamera/ışık/gökyüzü/efektler), environment (arazi + 5 dünya), assets (model yükleme), ladder, climber
 src/ui/       DOM arayüzü: harf çarkı, ekranlar, yardımcılar
 src/app/      oyun akışı (game.ts), ekonomi (rewards.ts), reklam arayüzü
 tests/        vitest birim testleri;  scripts/e2e.mjs  Playwright uçtan uca test

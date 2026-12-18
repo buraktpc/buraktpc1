@@ -4,6 +4,7 @@
 // and writes src/data/levels-<lang>.json. Every level is checked: all target words
 // can be built from the wheel letters, adjacent rungs share a letter, no duplicates.
 import fs from 'node:fs';
+import { LANGS } from '../src/core/text.ts';
 
 const WORLDS = 5, PER_WORLD = 12;
 // [wheelSize, wordCount, difficulty, hearts, freeHints] per level index inside a world
@@ -35,7 +36,7 @@ function generate(lang) {
   const common = fs.readFileSync(`wordlists/${lang}-common.txt`, 'utf8').split('\n').filter(Boolean);
   const dict = fs.readFileSync(`wordlists/${lang}-dict.txt`, 'utf8').split('\n').filter(Boolean);
   const rank = new Map(common.map((w, i) => [w, i]));
-  const rand = rng(lang === 'tr' ? 1907 : 2024);
+  const rand = rng({ tr: 1907, en: 2024 }[lang] ?? [...lang].reduce((h, c) => h * 31 + c.charCodeAt(0), 7));
   const usedTargets = new Set();
   const usedSeeds = new Set();
   const levels = [];
@@ -86,5 +87,5 @@ function generate(lang) {
   console.log(lang, levels.length, 'levels');
   for (const l of levels.filter((_, k) => k % 6 === 0)) console.log(' ', l.id, l.letters.join(''), l.words.join(' '));
 }
-generate('tr');
-generate('en');
+const only = process.env.LANGS?.split(',');
+for (const lang of LANGS) if (!only || only.includes(lang)) generate(lang);

@@ -1,1 +1,1 @@
-export declare const BLOCK: Record<'tr' | 'en', string[]>;
+export declare const BLOCK: Record<string, string[]>;

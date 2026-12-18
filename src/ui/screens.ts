@@ -1,5 +1,6 @@
 import { h, modal, toast, coinIcon, formatTime } from './dom';
 import { S, fmt, getLang } from '../i18n';
+import { LANG_INFO } from '../core/text';
 import { audio } from '../audio';
 import { getLevels, LEVELS_PER_WORLD, WORLD_COUNT } from '../core/levels';
 import { ITEMS, item, type Category } from '../core/catalog';
@@ -12,6 +13,8 @@ export interface Nav {
   play(level: number): void;
   open(screen: 'menu' | 'map' | 'shop' | 'quests' | 'achievements' | 'stats' | 'collection' | 'settings'): void;
   setLang(l: Lang): void;
+  setUiLang(l: Lang): void;
+  setQuality(q: 'high' | 'low'): void;
   refreshCoins(): void;
   equipChanged(): void;
 }
@@ -83,7 +86,7 @@ export function mapScreen(store: SaveStore, nav: Nav, rewards: Rewards): HTMLEle
             audio.play('coin');
             nav.refreshCoins();
             modal(h('div', { class: 'chest-box' }, h('div', { class: 'big-emoji' }, '🎁'), h('h2', {}, S().chest), h('p', {}, fmt(S().chestText, r.coins)),
-              r.item ? h('p', { class: 'good' }, fmt(S().unlockedItem, item(r.item).name[lang])) : null));
+              r.item ? h('p', { class: 'good' }, fmt(S().unlockedItem, S().items[item(r.item).id])) : null));
             nav.open('map');
           },
         }, claimed ? '📭' : '🎁', h('small', {}, `+${chestReward(n)}`))));
@@ -129,7 +132,7 @@ export function shopScreen(store: SaveStore, nav: Nav, rewards: Rewards, tab: Ca
           : h('button', { class: 'btn small gold', 'data-testid': `buy-${it.id}`, onclick: () => {
             if (rewards.buy(it.id)) { audio.play('coin'); nav.equipChanged(); nav.refreshCoins(); render(cat); } else toast(s.notEnough, 'bad');
           } }, coinIcon(), String(it.price));
-      list.append(h('div', { class: `shop-item ${eq ? 'eq' : ''}` }, swatch, h('div', { class: 'si-name' }, it.name[lang]), btn));
+      list.append(h('div', { class: `shop-item ${eq ? 'eq' : ''}` }, swatch, h('div', { class: 'si-name' }, S().items[it.id]), btn));
     }
   };
   render(tab);
@@ -188,7 +191,7 @@ export function achievementsScreen(store: SaveStore, nav: Nav): HTMLElement {
     const got = store.data.achievements.includes(a.id);
     const p = a.check(store.data.stats, ctx);
     list.append(h('div', { class: `card ach ${got ? 'got' : ''}` }, h('span', { class: 'ach-ico' }, a.icon),
-      h('div', { class: 'q-text' }, h('b', {}, a.name[lang]), h('small', {}, a.desc[lang]), h('div', { class: 'qbar' }, h('i', { style: `width:${p * 100}%` }))),
+      h('div', { class: 'q-text' }, h('b', {}, S().ach[a.id][0]), h('small', {}, S().ach[a.id][1]), h('div', { class: 'qbar' }, h('i', { style: `width:${p * 100}%` }))),
       h('span', { class: 'ach-r' }, got ? '✔' : h('span', {}, coinIcon(), String(a.reward)))));
   }
   return h('div', { class: 'screen list-screen', 'data-testid': 'achievements' }, header(s.achievements, nav, store), list);
@@ -229,12 +232,21 @@ export function settingsScreen(store: SaveStore, nav: Nav): HTMLElement {
       (e.currentTarget as HTMLElement).classList.toggle('on', store.data.settings[key]);
       audio.setMusic(store.data.settings.music); audio.setSfx(store.data.settings.sfx); click();
     } }, h('i')));
-  const names: Record<Lang, string> = { tr: 'Türkçe', en: 'English' };
+  const langSelect = (label: string, value: Lang, testid: string, onPick: (l: Lang) => void) => h('div', { class: 'set-row' }, h('span', {}, label),
+    (() => {
+      const sel = h('select', { class: 'lang-select', 'data-testid': testid, onchange: (e: Event) => { click(); onPick((e.target as HTMLSelectElement).value as Lang); } },
+        ...LANGS.map((l) => h('option', { value: l, selected: l === value ? 'true' : undefined }, `${LANG_INFO[l].flag} ${LANG_INFO[l].name}`)));
+      return sel;
+    })());
+  const q = store.data.settings.quality;
   return h('div', { class: 'screen list-screen', 'data-testid': 'settings' }, header(s.settings, nav, store),
     h('div', { class: 'card-list' },
       toggle('🎵 ' + s.music, 'music'), toggle('🔊 ' + s.sfx, 'sfx'), toggle('📳 ' + s.vibration, 'vibration'),
-      h('div', { class: 'set-row' }, h('span', {}, '🌐 ' + s.language), h('div', { class: 'seg' },
-        ...LANGS.map((l) => h('button', { class: store.data.lang === l ? 'on' : '', 'data-testid': `lang-${l}`, onclick: () => { click(); nav.setLang(l); } }, names[l])))),
+      langSelect('🌐 ' + s.uiLanguage, store.data.uiLang, 'ui-lang', (l) => nav.setUiLang(l)),
+      langSelect('🔤 ' + s.wordLanguage, store.data.lang, 'word-lang', (l) => nav.setLang(l)),
+      h('div', { class: 'set-row' }, h('span', {}, '✨ ' + s.quality), h('div', { class: 'seg' },
+        h('button', { class: q === 'high' ? 'on' : '', onclick: () => { click(); nav.setQuality('high'); } }, s.qualityHigh),
+        h('button', { class: q === 'low' ? 'on' : '', onclick: () => { click(); nav.setQuality('low'); } }, s.qualityLow))),
       h('div', { class: 'card' }, h('b', {}, '☁ ' + s.cloud), h('p', { class: 'muted' }, s.cloudNote),
         h('div', { class: 'btn-row' },
           h('button', { class: 'btn small', onclick: async () => {
@@ -244,7 +256,7 @@ export function settingsScreen(store: SaveStore, nav: Nav): HTMLElement {
           h('button', { class: 'btn small', onclick: () => {
             const code = window.prompt(s.importPrompt);
             if (!code) return;
-            if (store.importCode(code)) { toast(s.importOk, 'good'); nav.setLang(store.data.lang); } else toast(s.importFail, 'bad');
+            if (store.importCode(code)) { toast(s.importOk, 'good'); nav.setUiLang(store.data.uiLang); nav.setLang(store.data.lang); } else toast(s.importFail, 'bad');
           } }, s.importSave))),
       h('button', { class: 'btn danger', onclick: () => { if (window.confirm(s.resetConfirm)) { store.reset(); nav.equipChanged(); nav.open('menu'); } } }, s.resetProgress)),
     h('p', { class: 'muted center small' }, 'v0.1.0'));
