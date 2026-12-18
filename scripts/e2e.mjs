@@ -61,7 +61,7 @@ async function run(viewport, label) {
     }
     await p.click('.round-btn.submit');
   }
-  async function waitIdle() { await p.waitForFunction(() => !window.__game.app.stage.climber.busy, null, { timeout: 90000 }); }
+  async function waitIdle() { await p.waitForFunction(() => !window.__game.app.stage.climber.busy, null, { timeout: 240000 }); }
 
   // ---- level 1 -------------------------------------------------------
   await p.click('[data-testid=play]', { force: true });
@@ -94,8 +94,10 @@ async function run(viewport, label) {
   s.climbed >= 0 ? ok(`climbed to rung ${s.climbed} via tap mode`) : fail('did not climb');
   await shot('level1-climbed');
   for (let i = 0; i < s.words.length; i++) if (!s.found[i]) { await dragWord(s.words[i]); await p.waitForTimeout(200); }
-  await p.waitForSelector('[data-testid=complete]', { timeout: 90000 });
+  await p.waitForSelector('[data-testid=complete]', { timeout: 240000 });
   ok('level 1 complete dialog');
+  (await p.locator('[data-testid=complete] [data-testid=time]').count()) ? ok('completion shows time and best time') : fail('no time on completion');
+  (await p.evaluate(() => Object.keys(window.__game.app.store.data.bestTimes).length)) > 0 ? ok('best time saved') : fail('best time not saved');
   await p.waitForTimeout(1200);
   await shot('level1-complete');
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('kelime-zirvesi-save-v1')).stars.tr[1]);
@@ -118,7 +120,7 @@ async function run(viewport, label) {
   s.found[0] && s.climbed === 0 ? ok('auto-complete hint solved rung and climbed') : fail('solve hint');
   await shot('level2-hint');
   for (let i = 0; i < s.words.length; i++) if (!s.found[i]) { await dragWord(s.words[i]); await p.waitForTimeout(150); }
-  await p.waitForSelector('[data-testid=complete]', { timeout: 90000 });
+  await p.waitForSelector('[data-testid=complete]', { timeout: 240000 });
   ok('level 2 complete');
 
   // ---- jump to a later world to check rendering --------------------------
@@ -142,7 +144,7 @@ async function run(viewport, label) {
   ok('out of hearts → fail dialog');
   await shot('fail');
   await p.click('[data-testid=fail] .btn.primary');
-  await p.waitForTimeout(4200);
+  await p.waitForFunction(() => window.__game.app.game.game.hearts === 1, null, { timeout: 60000 }).catch(() => {});
   (await state()).hearts === 1 ? ok('rewarded ad revived with +1 heart') : fail('revive');
 
   // ---- meta screens --------------------------------------------------------
@@ -178,9 +180,10 @@ async function run(viewport, label) {
   await ctx.close();
 }
 
-await run({ width: 390, height: 844 }, 'phone');
-await run({ width: 360, height: 640 }, 'small');
-await run({ width: 768, height: 1024 }, 'tablet');
+// ONLY=phone,tablet runs a subset of the screen sizes
+const only = process.env.ONLY?.split(',');
+const sizes = [[{ width: 390, height: 844 }, 'phone'], [{ width: 360, height: 640 }, 'small'], [{ width: 768, height: 1024 }, 'tablet']];
+for (const [vp, label] of sizes) if (!only || only.includes(label)) await run(vp, label);
 await browser.close();
 if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
 console.log(process.exitCode ? 'E2E FAILED' : 'E2E PASSED');

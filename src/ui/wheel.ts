@@ -32,6 +32,7 @@ export class LetterWheel {
     this.line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
     this.tail = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     this.svg.append(this.line, this.tail);
+    this.tail.style.display = 'none';
     this.ring = h('div', { class: 'wheel-ring' });
     this.el = h('div', { class: 'wheel', 'data-testid': 'wheel' }, this.svg, this.ring);
     this.el.addEventListener('pointerdown', (e) => this.down(e));
@@ -169,7 +170,9 @@ export class LetterWheel {
     this.renderTail();
   }
   private renderTail() {
-    if (!this.pointer || !this.sel.length) { this.tail.setAttribute('x1', '0'); this.tail.setAttribute('x2', '0'); this.tail.setAttribute('y1', '0'); this.tail.setAttribute('y2', '0'); return; }
+    // a zero-length line still draws a round cap, so hide it instead
+    if (!this.pointer || !this.sel.length) { this.tail.style.display = 'none'; return; }
+    this.tail.style.display = '';
     const r = this.el.getBoundingClientRect();
     const [x0, y0] = this.pos(this.sel[this.sel.length - 1]);
     this.tail.setAttribute('x1', String(x0)); this.tail.setAttribute('y1', String(y0));

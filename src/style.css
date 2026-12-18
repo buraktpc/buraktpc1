@@ -170,6 +170,14 @@ button { font-family: inherit; color: inherit; border: 0; cursor: pointer; }
 .round-btn { position: absolute; width: 54px; height: 54px; border-radius: 50%; font-size: 24px; font-weight: 800; background: var(--panel); box-shadow: 0 4px 0 #0002, 0 6px 12px #0002; display: grid; place-content: center; }
 .round-btn:active { transform: translateY(3px); }
 .round-btn.del { left: 6%; bottom: 14%; } .round-btn.hint { right: 6%; bottom: 14%; background: linear-gradient(#fff6c8, #ffd23f); }
+.round-btn.bag { left: 6%; top: 6%; background: linear-gradient(#cfe9ff, #7bb8f0); }
+.round-btn.bag.has { animation: bagpulse 1.2s infinite alternate; } @keyframes bagpulse { to { box-shadow: 0 4px 0 #0002, 0 0 0 6px #ffd23f88; } }
+.bag-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 99px; background: var(--gold2, #ffb800); color: #5a3606; font-size: 12px; display: grid; place-content: center; }
+.bag-badge:empty, .bag-letters:empty { display: none; }
+.bag-letters { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; font-size: 12px; font-weight: 800; letter-spacing: 2px; background: #fff; border-radius: 8px; padding: 0 6px; color: #5a3606; white-space: nowrap; }
+.hud-time { font-size: 12px; font-weight: 800; color: #6b5a48; text-align: center; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.time-line { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 8px; }
+.time-line b { font-size: 20px; font-variant-numeric: tabular-nums; } .time-line .record { color: var(--green); font-weight: 800; font-style: normal; animation: pop .5s; }
 .round-btn.submit { right: 6%; top: 6%; background: linear-gradient(#a3f0b5, #2fa36b); color: #fff; }
 .hint-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 99px; background: var(--red); color: #fff; font-size: 12px; display: grid; place-content: center; }
 .hint-badge:empty { display: none; }

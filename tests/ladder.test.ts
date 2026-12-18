@@ -18,6 +18,16 @@ describe('LadderGame', () => {
     expect(g.stars()).toBe(3);
   });
 
+  it('joker letters fill the first matching empty slot and can solve a word', () => {
+    const g = new LadderGame(L, 'tr');
+    expect(g.placeLetter('i')).toMatchObject({ index: 1, pos: 1 }); // active rung 0 has no i → rung 1
+    expect(g.placeLetter('k')).toMatchObject({ index: 0, pos: 0 }); // active rung first
+    expect(g.placeLetter('z')).toBeNull();
+    g.placeLetter('a');
+    const r = g.placeLetter('r');
+    expect(r?.solved).toMatchObject({ kind: 'target', index: 0, climbTo: 0 });
+  });
+
   it('wrong words cost a heart, bonus and repeats do not', () => {
     const g = new LadderGame(L, 'tr');
     expect(g.submit('ark').kind).toBe('bonus');

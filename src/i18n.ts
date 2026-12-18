@@ -14,7 +14,8 @@ export interface Dict {
   failed: string; failedText: string; watchAd: string; buyHeart: string; tryAgain: string;
   hintTitle: string; freeHints: string; free: string;
   hintReveal: string; hintFirst: string; hintSuggest: string; hintSolve: string; hintHeart: string;
-  orAd: string; notEnough: string; nothingToReveal: string; adTitle: string; adText: string; adDone: string;
+  orAd: string; notEnough: string; nothingToReveal: string;
+  time: string; bestTime: string; newRecord: string; backpack: string; jokerGot: string; backpackEmpty: string; tutJoker: string; adTitle: string; adText: string; adDone: string;
   music: string; sfx: string; vibration: string; language: string; uiLanguage: string; wordLanguage: string; quality: string; qualityHigh: string; qualityLow: string;
   cloud: string; exportSave: string; importSave: string; copied: string; importPrompt: string; importOk: string; importFail: string; cloudNote: string;
   resetProgress: string; resetConfirm: string; on: string; off: string;
@@ -30,6 +31,7 @@ export interface Dict {
 }
 
 const tr: Dict = {
+  time: "Süre", bestTime: "En iyi", newRecord: "Yeni rekor!", backpack: "Sırt çantası", jokerGot: "Joker harf toplandı:", backpackEmpty: "Çanta boş. Merdivenlerdeki harfleri topla!", tutJoker: "Merdivenlerdeki harfleri topla, sonra çantaya dokunup yerleştir.",
   title: 'Kelime Zirvesi', subtitle: 'Harfleri birleştir, zirveye tırman!',
   play: 'Oyna', continueLevel: 'Bölüm {n}', map: 'Harita', shop: 'Mağaza', daily: 'Görevler',
   achievements: 'Başarımlar', stats: 'İstatistik', collection: 'Koleksiyon', settings: 'Ayarlar',
@@ -81,6 +83,7 @@ const tr: Dict = {
 };
 
 const en: Dict = {
+  time: "Time", bestTime: "Best", newRecord: "New record!", backpack: "Backpack", jokerGot: "Joker letter collected:", backpackEmpty: "Backpack is empty. Collect letters on the ladders!", tutJoker: "Collect letters on the ladders, then tap the backpack to place them.",
   title: 'Word Summit', subtitle: 'Link the letters, climb to the top!',
   play: 'Play', continueLevel: 'Level {n}', map: 'Map', shop: 'Shop', daily: 'Quests',
   achievements: 'Achievements', stats: 'Stats', collection: 'Collection', settings: 'Settings',
@@ -132,6 +135,7 @@ const en: Dict = {
 };
 
 const de: Dict = {
+  time: "Zeit", bestTime: "Bestzeit", newRecord: "Neuer Rekord!", backpack: "Rucksack", jokerGot: "Joker-Buchstabe gesammelt:", backpackEmpty: "Rucksack ist leer. Sammle Buchstaben auf den Leitern!", tutJoker: "Sammle Buchstaben auf den Leitern und tippe auf den Rucksack, um sie einzusetzen.",
   title: 'Wortgipfel', subtitle: 'Verbinde die Buchstaben, klettere zum Gipfel!',
   play: 'Spielen', continueLevel: 'Level {n}', map: 'Karte', shop: 'Laden', daily: 'Aufgaben',
   achievements: 'Erfolge', stats: 'Statistik', collection: 'Sammlung', settings: 'Einstellungen',
@@ -183,6 +187,7 @@ const de: Dict = {
 };
 
 const es: Dict = {
+  time: "Tiempo", bestTime: "Mejor", newRecord: "¡Nuevo récord!", backpack: "Mochila", jokerGot: "Letra comodín recogida:", backpackEmpty: "La mochila está vacía. ¡Recoge letras en las escaleras!", tutJoker: "Recoge letras en las escaleras y toca la mochila para colocarlas.",
   title: 'Cumbre de Palabras', subtitle: '¡Une las letras y sube a la cima!',
   play: 'Jugar', continueLevel: 'Nivel {n}', map: 'Mapa', shop: 'Tienda', daily: 'Misiones',
   achievements: 'Logros', stats: 'Estadísticas', collection: 'Colección', settings: 'Ajustes',
@@ -234,6 +239,7 @@ const es: Dict = {
 };
 
 const fr: Dict = {
+  time: "Temps", bestTime: "Record", newRecord: "Nouveau record !", backpack: "Sac à dos", jokerGot: "Lettre joker récupérée :", backpackEmpty: "Le sac est vide. Ramasse des lettres sur les échelles !", tutJoker: "Ramasse les lettres sur les échelles, puis touche le sac pour les placer.",
   title: 'Sommet des Mots', subtitle: 'Relie les lettres, grimpe au sommet !',
   play: 'Jouer', continueLevel: 'Niveau {n}', map: 'Carte', shop: 'Boutique', daily: 'Quêtes',
   achievements: 'Succès', stats: 'Statistiques', collection: 'Collection', settings: 'Réglages',
@@ -285,6 +291,7 @@ const fr: Dict = {
 };
 
 const it: Dict = {
+  time: "Tempo", bestTime: "Record", newRecord: "Nuovo record!", backpack: "Zaino", jokerGot: "Lettera jolly raccolta:", backpackEmpty: "Lo zaino è vuoto. Raccogli lettere sulle scale!", tutJoker: "Raccogli le lettere sulle scale, poi tocca lo zaino per inserirle.",
   title: 'Vetta delle Parole', subtitle: 'Unisci le lettere, scala la vetta!',
   play: 'Gioca', continueLevel: 'Livello {n}', map: 'Mappa', shop: 'Negozio', daily: 'Missioni',
   achievements: 'Obiettivi', stats: 'Statistiche', collection: 'Collezione', settings: 'Impostazioni',
@@ -336,6 +343,7 @@ const it: Dict = {
 };
 
 const pt: Dict = {
+  time: "Tempo", bestTime: "Recorde", newRecord: "Novo recorde!", backpack: "Mochila", jokerGot: "Letra coringa recolhida:", backpackEmpty: "A mochila está vazia. Apanha letras nas escadas!", tutJoker: "Apanha letras nas escadas e toca na mochila para as colocar.",
   title: 'Cume das Palavras', subtitle: 'Liga as letras e sobe ao cume!',
   play: 'Jogar', continueLevel: 'Nível {n}', map: 'Mapa', shop: 'Loja', daily: 'Missões',
   achievements: 'Conquistas', stats: 'Estatísticas', collection: 'Coleção', settings: 'Definições',
@@ -387,6 +395,7 @@ const pt: Dict = {
 };
 
 const nl: Dict = {
+  time: "Tijd", bestTime: "Beste", newRecord: "Nieuw record!", backpack: "Rugzak", jokerGot: "Jokerletter verzameld:", backpackEmpty: "Rugzak is leeg. Verzamel letters op de ladders!", tutJoker: "Verzamel letters op de ladders en tik op de rugzak om ze te plaatsen.",
   title: 'Woordtop', subtitle: 'Verbind de letters, klim naar de top!',
   play: 'Spelen', continueLevel: 'Level {n}', map: 'Kaart', shop: 'Winkel', daily: 'Opdrachten',
   achievements: 'Prestaties', stats: 'Statistieken', collection: 'Verzameling', settings: 'Instellingen',
@@ -438,6 +447,7 @@ const nl: Dict = {
 };
 
 const pl: Dict = {
+  time: "Czas", bestTime: "Rekord", newRecord: "Nowy rekord!", backpack: "Plecak", jokerGot: "Zebrano literę-joker:", backpackEmpty: "Plecak jest pusty. Zbieraj litery na drabinach!", tutJoker: "Zbieraj litery na drabinach, a potem dotknij plecaka, aby je wstawić.",
   title: 'Szczyt Słów', subtitle: 'Łącz litery i wspinaj się na szczyt!',
   play: 'Graj', continueLevel: 'Poziom {n}', map: 'Mapa', shop: 'Sklep', daily: 'Zadania',
   achievements: 'Osiągnięcia', stats: 'Statystyki', collection: 'Kolekcja', settings: 'Ustawienia',

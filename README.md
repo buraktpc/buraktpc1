@@ -31,7 +31,9 @@ npx cap open ios       # Xcode (macOS) → Run / Archive
 | Ana menü, bölüm haritası, bölüm tamamlama | ✅ çalışıyor |
 | Harf çarkı: sürükleme **ve** tek tek dokunup ✓ ile gönderme, geri sürükleyince silme, karıştırma, silme | ✅ |
 | Kelime doğrulama (her dil için normalizasyon: İ/ı, Ç Ğ Ö Ş Ü, ä ö ü, ñ, ą ć ę ł ń ó ś ź ż, şapkalı harfler) | ✅ |
-| Merdiven: kelime başına bir basamak; dağcı yalnızca alttan kesintisiz çözülen basamaklara tırmanır | ✅ |
+| Kelime kulesi: her kelime havada duran kendi platformunda; platformlar kısa merdivenlerle bağlı. Dağcı platformda yürüyüp merdivene geçer ve tırmanır; yalnızca alttan kesintisiz çözülen platformlara çıkar | ✅ |
+| Joker harfler: bazı merdivenlerde harf jetonu durur, dağcı geçerken sırt çantasına toplar; çantaya dokununca harf ilgili boş kutucuğa yerleşir | ✅ |
+| Süre: her bölümde sayaç (duraklatınca durur), bitişte süre ve en iyi süre, yeni rekor bildirimi | ✅ |
 | 5 dünya × 12 bölüm × 9 dil = 540 doğrulanmış bölüm (Karlı Dağlar, Yeşil Orman, Çöl, Volkanik, Gökyüzü Adaları) | ✅ |
 | Diller: arayüz varsayılan olarak **Türkçe**; ekstra olarak English, Deutsch, Español, Français, Italiano, Português, Nederlands, Polski. Arayüz dili ve kelime dili Ayarlar'dan ayrı ayrı seçilir, her kelime dilinin kendi ilerlemesi var | ✅ |
 | Zorluk eğrisi: öğretici → kolay → orta → zor (çark 4→7 harf, 2→7 basamak, can 5→3, ücretsiz ipucu 3→1) | ✅ |

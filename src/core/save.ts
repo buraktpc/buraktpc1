@@ -21,6 +21,8 @@ export interface SaveData {
   collection: Record<Lang, string[]>;
   chests: string[];
   tutorialSeen: string[];
+  /** best completion time in ms, keyed "<lang>:<level>" */
+  bestTimes: Record<string, number>;
   updatedAt: number;
 }
 
@@ -50,6 +52,7 @@ export function freshSave(): SaveData {
     collection: perLang(() => [] as string[]),
     chests: [],
     tutorialSeen: [],
+    bestTimes: {},
     updatedAt: Date.now(),
   };
 }
@@ -73,6 +76,7 @@ export function migrate(raw: unknown): SaveData {
     owned: Array.from(new Set([...(base.owned), ...(r.owned ?? [])])),
     daily: r.daily?.quests ? r.daily : base.daily,
     login: { ...base.login, ...(r.login ?? {}) },
+    bestTimes: { ...(r.bestTimes ?? {}) },
   };
 }
 

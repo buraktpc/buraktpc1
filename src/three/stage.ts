@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildEnvironment, THEMES, type Env } from './environment';
-import { Ladder3D, CLIMBER_X, rungY } from './ladder';
+import { Ladder3D, rungY, STAND_Z } from './ladder';
 import { Climber } from './climber';
 import { flakeTexture } from './textures';
 import type { Category } from '../core/catalog';
@@ -111,7 +111,7 @@ export class Stage {
 
     this.climber = new Climber(equip);
     this.scene.add(this.climber.root);
-    this.climber.setPosition(CLIMBER_X, 0, 0.1);
+    this.climber.setPosition(-1, 0, STAND_Z);
 
     window.addEventListener('resize', () => this.resize());
     this.setQuality(quality);
@@ -185,11 +185,11 @@ export class Stage {
   loadLadder(words: string[], world: number, display: (w: string) => string = (w) => w.toUpperCase()) {
     if (this.ladder) { this.scene.remove(this.ladder.group); this.ladder.dispose(); }
     const shown = words.map((w) => [...display(w)]);
-    this.ladder = new Ladder3D(words, THEMES[world], (i, p) => shown[i][p] ?? words[i][p]);
+    this.ladder = new Ladder3D(words, THEMES[world], (i, p) => shown[i][p] ?? words[i][p], world);
     this.scene.add(this.ladder.group);
     this.setWorld(world);
     this.climber.idle();
-    this.climber.setPosition(CLIMBER_X, 0, 0.1);
+    this.climber.setPosition(this.ladder.ladderX[0] + 1.3, 0, STAND_Z);
     this.camTargetY = this.camY = this.focusY(-1);
   }
 

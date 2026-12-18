@@ -82,6 +82,25 @@ export class LadderGame {
     return { index, pos };
   }
 
+  /**
+   * Place a collected joker letter: fills the first hidden slot holding that
+   * letter, preferring the active rung, then the rungs above it.
+   */
+  placeLetter(ch: string): { index: number; pos: number; solved?: Extract<SubmitResult, { kind: 'target' }> } | null {
+    const order = this.words.map((_, i) => i).filter((i) => !this.found[i]);
+    order.sort((a, b) => (a === this.active ? -1 : b === this.active ? 1 : a - b));
+    for (const index of order) {
+      const w = this.words[index];
+      for (let pos = 0; pos < w.length; pos++) {
+        if (w[pos] !== ch || this.revealed[index].has(pos)) continue;
+        this.revealed[index].add(pos);
+        if (this.revealed[index].size === w.length) return { index, pos, solved: this.solve(index) };
+        return { index, pos };
+      }
+    }
+    return null;
+  }
+
   /** Reveal the first letter of the active rung (null if it is already visible). */
   revealFirst(): { index: number; pos: number } | null {
     const index = this.active;

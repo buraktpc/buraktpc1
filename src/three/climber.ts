@@ -5,6 +5,9 @@ import { item, type Category } from '../core/catalog';
 import { assets } from './assets';
 
 type State = 'idle' | 'climb' | 'react' | 'fallen' | 'celebrate';
+/** One leg of a route: walk along a ledge, step to/from a ladder, or climb it. */
+export interface PathPoint { x: number; y: number; z: number; mode: 'walk' | 'step' | 'climb'; onReach?: () => void }
+const SPEED = { walk: 2.4, step: 1.6, climb: 1.7 };
 const SCALE = 0.86; // mannequin is 1.75 m; the ladder is built for a ~1.5 unit climber
 
 const mat = (color: string, o: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
@@ -26,7 +29,9 @@ export class Climber {
   private yaw = 0;
   private targetYaw = 0;
   private lookTimer = 6;
-  private climb = { from: 0, to: 0, t: 0, dur: 1, done: null as null | (() => void) };
+  private path: PathPoint[] = [];
+  private pathDone: null | (() => void) = null;
+  private leg: PathPoint['mode'] | null = null;
   private baseY = 0;
   private dizzy = new THREE.Group();
   private clock = 0;
@@ -211,14 +216,15 @@ export class Climber {
 
   setPosition(x: number, y: number, z: number) { this.root.position.set(x, y, z); this.baseY = y; this.yaw = this.targetYaw = 0; }
 
-  /** Climb vertically to `y`; `rungs` is how many rungs the climb spans. */
-  climbTo(y: number, rungs: number, done?: () => void) {
-    this.climb = { from: this.root.position.y, to: y, t: 0, dur: 0.25 + Math.max(1, rungs) * 0.8, done: done ?? null };
+  /** Follow a route of walk/step/climb legs, then cheer and call `done`. */
+  travel(path: PathPoint[], done?: () => void) {
+    this.path = path.slice();
+    this.pathDone = done ?? null;
     this.state = 'climb';
+    this.leg = null;
     this.dizzy.visible = false;
-    this.targetYaw = Math.PI;
-    this.play('Climb_Up_Loop', 0.2, false, 1.25);
   }
+
   cheer() { this.state = 'react'; this.targetYaw = 0; this.play('Celebration', 0.2, true, 1.35); }
   sad() { if (this.state === 'climb') return; this.state = 'react'; this.play('Crying', 0.2, true, 1.6); }
   slip() { if (this.state === 'climb') return; this.state = 'react'; this.play('Hit_Head', 0.12, true, 1.1); }
@@ -236,16 +242,31 @@ export class Climber {
   update(dt: number) {
     this.clock += dt;
     if (this.state === 'climb') {
-      const c = this.climb;
-      c.t += dt;
-      const k = Math.min(1, c.t / c.dur);
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      this.root.position.y = c.from + (c.to - c.from) * e;
-      if (k >= 1) {
-        this.baseY = c.to;
-        const cb = c.done; c.done = null;
+      const p = this.path[0];
+      if (!p) {
+        this.state = 'react';
+        this.baseY = this.root.position.y;
+        const cb = this.pathDone; this.pathDone = null;
         this.cheer();
         cb?.();
+      } else {
+        if (this.leg !== p.mode) {
+          this.leg = p.mode;
+          if (p.mode === 'climb') this.play('Climb_Up_Loop', 0.15, false, 1.3);
+          else this.play('Walk_Loop', 0.2, false, p.mode === 'step' ? 0.9 : 1.15);
+        }
+        const pos = this.root.position;
+        const dx = p.x - pos.x, dy = p.y - pos.y, dz = p.z - pos.z;
+        const dist = Math.hypot(dx, dy, dz);
+        const stepLen = SPEED[p.mode] * dt;
+        if (p.mode === 'climb') this.targetYaw = Math.PI;
+        else if (p.mode === 'walk' && Math.abs(dx) > 0.05) this.targetYaw = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        else if (p.mode === 'step') this.targetYaw = Math.PI;
+        if (dist <= stepLen) {
+          pos.set(p.x, p.y, p.z);
+          this.path.shift();
+          p.onReach?.();
+        } else pos.set(pos.x + (dx / dist) * stepLen, pos.y + (dy / dist) * stepLen, pos.z + (dz / dist) * stepLen);
       }
     } else {
       this.root.position.y += (this.baseY - this.root.position.y) * Math.min(1, dt * 10);

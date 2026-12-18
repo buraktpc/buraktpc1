@@ -37,7 +37,7 @@ class App implements Nav {
       toMap: () => this.open('map'), toMenu: () => this.open('menu'), refreshCoins: () => this.refreshCoins(),
     });
     this.rewards.onAchievement = (a) => setTimeout(() => toast(`${a.icon} ${S().achUnlocked} ${S().ach[a.id][0]}`, 'good'), 600);
-    this.stage.onFrame = (dt) => { if (this.current === 'game') this.rewards.addPlayTime(dt); };
+    this.stage.onFrame = (dt) => { if (this.current === 'game') { this.rewards.addPlayTime(dt); this.game.tick(dt); } };
     // Show the world the player is currently in behind the menus.
     this.showBackdrop();
     this.open('menu');

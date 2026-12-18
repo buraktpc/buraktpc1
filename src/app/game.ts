@@ -5,7 +5,8 @@ import { S, fmt, getLang } from '../i18n';
 import { audio } from '../audio';
 import { h, modal, toast, vibrate, coinIcon } from '../ui/dom';
 import { LetterWheel } from '../ui/wheel';
-import { rungY, CLIMBER_X } from '../three/ladder';
+import { STAND_Z, CLIMB_Z } from '../three/ladder';
+import type { PathPoint } from '../three/climber';
 import type { Stage } from '../three/stage';
 import type { SaveStore } from '../core/save';
 import type { Rewards } from './rewards';
@@ -32,6 +33,12 @@ export class GameController {
   private lock = false;   // blocks input during the finishing sequence
   private closeDialog: (() => void) | null = null;
   playSeconds = 0;
+  /** collected joker letters (normalized) */
+  backpack: string[] = [];
+  /** level time in seconds (only counts while playing) */
+  elapsed = 0;
+  private bagBtn!: HTMLElement;
+  private timerShown = -1;
 
   constructor(private stage: Stage, private store: SaveStore, private rewards: Rewards, private ads: AdService, private host: GameHost) {
     this.wheel = new LetterWheel(getLang());
@@ -51,9 +58,10 @@ export class GameController {
     H.hearts = h('div', { class: 'hud-hearts', 'data-testid': 'hearts' });
     H.hints = h('div', { class: 'hud-hints' });
     H.coins = h('div', { class: 'hud-coins' });
+    H.time = h('div', { class: 'hud-time', 'data-testid': 'timer' }, '00:00');
     const top = h('div', { class: 'hud-top' },
       h('button', { class: 'icon-btn', 'aria-label': 'pause', 'data-testid': 'pause', onclick: () => this.pause() }, '❚❚'),
-      h('div', { class: 'hud-center' }, H.level, H.progress),
+      h('div', { class: 'hud-center' }, H.level, H.progress, H.time),
       h('div', { class: 'hud-right' }, H.coins, h('div', { class: 'hud-row' }, H.hearts, H.hints)),
     );
     const panel = h('div', { class: 'bottom-panel' },
@@ -64,6 +72,7 @@ export class GameController {
         h('button', { class: 'round-btn hint', 'aria-label': 'hint', 'data-testid': 'hint', onclick: () => this.openHints() }, '💡', h('b', { class: 'hint-badge' })),
         h('button', { class: 'shuffle-btn', 'aria-label': 'shuffle', 'data-testid': 'shuffle', onclick: () => { audio.play('shuffle'); this.wheel.shuffle(); } }, '⟳'),
         this.submitBtn,
+        this.bagBtn = h('button', { class: 'round-btn bag', 'aria-label': 'backpack', 'data-testid': 'backpack', onclick: () => this.useBackpack() }, '🎒', h('b', { class: 'bag-badge' }), h('span', { class: 'bag-letters' })),
       ),
     );
     return h('div', { class: 'screen game-screen', 'data-testid': 'game' }, top, panel);
@@ -80,7 +89,18 @@ export class GameController {
     const newWorld = world !== this.stage.world && this.levelId % 12 === 1 && this.levelId > 1;
     this.stage.loadLadder(level.words, world, (w) => upper(w, lang));
     this.stage.climber.rebuild(this.store.data.equipped);
-    this.stage.climber.setPosition(CLIMBER_X, 0, 0.1);
+    const ladder = this.stage.ladder!;
+    this.stage.climber.setPosition(ladder.ladderX[0] + 1.3, 0, STAND_Z);
+    // Joker letters wait on every other ladder: letters of words further up.
+    this.backpack = [];
+    this.elapsed = 0; this.timerShown = -1;
+    const words = this.game.words;
+    for (let k = 1; k < words.length; k++) {
+      if ((k + this.levelId) % 2 !== 0) continue;
+      const src = words[Math.min(words.length - 1, k + 1)];
+      const ch = [...src][(this.levelId * 3 + k) % src.length];
+      ladder.addJoker(k, ch, upper(ch, lang));
+    }
     audio.setWorld(world);
     this.wheel.setTheme(this.store.data.equipped.wheel);
     this.wheel.setLetters(level.letters, lang);
@@ -88,6 +108,7 @@ export class GameController {
     this.stage.ladder!.setActive(0);
     this.showPreview('');
     this.updateHud();
+    this.updateBag();
     if (newWorld) this.banner(S().newWorld, S().worlds[world]);
     this.maybeTutorial();
   }
@@ -102,7 +123,7 @@ export class GameController {
     const key = `tut${this.levelId}`;
     if (this.levelId > 3 || this.store.data.tutorialSeen.includes(key)) return;
     const s = S();
-    const text = this.levelId === 1 ? [s.tut1, s.tapAlt] : this.levelId === 2 ? [s.tut2] : [s.tut3];
+    const text = this.levelId === 1 ? [s.tut1, s.tapAlt] : this.levelId === 2 ? [s.tut2, s.tutJoker] : [s.tut3];
     const hand = this.levelId === 1 ? h('div', { class: 'tut-hand' }, '👆') : null;
     const tip = h('div', { class: 'tutorial', 'data-testid': 'tutorial' },
       ...text.map((t) => h('p', {}, t)),
@@ -175,12 +196,10 @@ export class GameController {
     this.rewards.wordFound(this.game.words[r.index], getLang());
     if (!fromHint) toast(s.great[Math.floor(Math.random() * s.great.length)], 'good');
     if (r.climbTo > r.climbFrom) {
-      const rungs = r.climbTo - r.climbFrom;
-      const target = rungY(r.climbTo) + 0.13;
       setTimeout(() => {
-        const climbSfx = setInterval(() => audio.play('climb', Math.random() * 4), 180);
+        const climbSfx = setInterval(() => audio.play('climb', Math.random() * 4), 220);
         this.stage.follow(r.climbTo);
-        this.stage.climber.climbTo(target, rungs, () => {
+        this.stage.climber.travel(this.route(r.climbFrom, r.climbTo), () => {
           clearInterval(climbSfx);
           if (r.complete) this.finish();
         });
@@ -195,7 +214,10 @@ export class GameController {
     st.followY(ladder.summitY + 2);
     setTimeout(() => {
       const climbSfx = setInterval(() => audio.play('climb', Math.random() * 4), 180);
-      st.climber.climbTo(ladder.summitY + 0.2, 1, () => {
+      const n = this.game.words.length;
+      const path = this.route(n - 1, n);
+      path.push({ x: 0.3, y: ladder.summitY, z: STAND_Z, mode: 'walk' });
+      st.climber.travel(path, () => {
         clearInterval(climbSfx);
         st.climber.celebrate();
         st.burstConfetti(ladder.summitY + 1.5);
@@ -206,10 +228,78 @@ export class GameController {
     }, 500);
   }
 
+  /**
+   * Route from standing on level `from` (-1 = ground) up to level `to`:
+   * walk to each ladder, step onto it, climb, step off onto the next ledge.
+   * Joker letters on the way are picked up.
+   */
+  private route(from: number, to: number): PathPoint[] {
+    const ladder = this.stage.ladder!;
+    const pts: PathPoint[] = [];
+    for (let k = from + 1; k <= to; k++) {
+      const x = ladder.ladderX[k], y0 = ladder.standY(k - 1), y1 = ladder.standY(k);
+      pts.push({ x, y: y0, z: STAND_Z, mode: 'walk' });
+      pts.push({ x, y: y0, z: CLIMB_Z, mode: 'step' });
+      const mid = (y0 + y1) / 2 + 0.2;
+      if (ladder.hasJoker(k)) pts.push({ x, y: mid - 0.9, z: CLIMB_Z, mode: 'climb', onReach: () => this.collectJoker(k) });
+      pts.push({ x, y: y1, z: CLIMB_Z, mode: 'climb' });
+      pts.push({ x, y: y1, z: STAND_Z, mode: 'step' });
+    }
+    return pts;
+  }
+
+  private collectJoker(k: number) {
+    const ch = this.stage.ladder?.takeJoker(k);
+    if (!ch) return;
+    this.backpack.push(ch);
+    audio.play('bonus');
+    vibrate(this.store.data.settings.vibration, 15);
+    toast(`🎒 ${S().jokerGot} ${upper(ch, getLang())}`, 'good');
+    this.updateBag();
+  }
+
+  private updateBag() {
+    const n = this.backpack.length;
+    const badge = this.bagBtn.querySelector('.bag-badge') as HTMLElement, letters = this.bagBtn.querySelector('.bag-letters') as HTMLElement;
+    badge.textContent = n ? String(n) : ''; badge.style.display = n ? '' : 'none';
+    letters.textContent = this.backpack.map((c) => upper(c, getLang())).join(''); letters.style.display = n ? '' : 'none';
+    this.bagBtn.classList.toggle('has', n > 0);
+  }
+
+  /** Place the first collected letter that still has an empty slot. */
+  useBackpack() {
+    if (this.lock || this.game.complete) return;
+    const s = S();
+    if (!this.backpack.length) { toast(s.backpackEmpty); return; }
+    for (let i = 0; i < this.backpack.length; i++) {
+      const r = this.game.placeLetter(this.backpack[i]);
+      if (!r) continue;
+      this.backpack.splice(i, 1);
+      audio.play('hint');
+      this.stage.ladder?.reveal(r.index, r.pos, 'hint');
+      if (r.solved) this.onSolved(r.solved, true);
+      this.updateBag(); this.updateHud();
+      return;
+    }
+    toast(s.nothingToReveal);
+  }
+
+  /** Called every rendered frame while the game screen is open. */
+  tick(dt: number) {
+    if (this.lock || this.game?.complete || document.querySelector('.modal-back')) return;
+    this.elapsed += dt;
+    const sec = Math.floor(this.elapsed);
+    if (sec !== this.timerShown) { this.timerShown = sec; this.hud.time.textContent = fmtTime(this.elapsed); }
+  }
+
   private completeDialog() {
     const g = this.game, s = S();
     const stars = g.stars();
     const { coins } = this.rewards.levelComplete(getLang(), this.levelId, stars, g.words.length);
+    const key = `${getLang()}:${this.levelId}`, ms = Math.round(this.elapsed * 1000);
+    const prev = this.store.data.bestTimes[key];
+    const record = prev === undefined || ms < prev;
+    if (record) this.store.update((d) => { d.bestTimes[key] = ms; });
     this.host.refreshCoins();
     const total = getLevels(getLang()).length;
     const starEls = [0, 1, 2].map((i) => h('span', { class: `star ${i < stars ? 'got' : ''}`, style: `animation-delay:${0.2 + i * 0.25}s` }, '★'));
@@ -217,6 +307,10 @@ export class GameController {
     const box = h('div', { class: 'complete', 'data-testid': 'complete' },
       h('h2', {}, s.complete),
       h('div', { class: 'stars' }, ...starEls),
+      h('div', { class: 'time-line', 'data-testid': 'time' },
+        h('span', {}, `⏱ ${s.time} `, h('b', {}, fmtTime(this.elapsed, true))),
+        h('span', { class: 'muted' }, `${s.bestTime} ${fmtTime(Math.min(ms, prev ?? ms) / 1000, true)}`),
+        record && prev !== undefined ? h('em', { class: 'record' }, s.newRecord) : null),
       h('div', { class: 'reward-line' }, coinIcon(), fmt(s.coinsEarned, coins)),
       h('p', { class: 'muted' }, fmt(s.bonusCount, g.bonusFound.size)),
       h('div', { class: 'words-found' }, ...g.words.map((w) => h('span', {}, upper(w, getLang())))),
@@ -326,4 +420,11 @@ export class GameController {
           h('button', { class: 'btn', onclick: () => { close(); this.host.toMenu(); } }, s.mainMenu)))),
     { onClose: () => { this.stage.paused = false; } });
   }
+}
+
+/** mm:ss, or mm:ss.cc with hundredths for results. */
+export function fmtTime(sec: number, cents = false): string {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  const base = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return cents ? `${base}.${String(Math.floor((sec % 1) * 100)).padStart(2, '0')}` : base;
 }
