@@ -1,8 +1,11 @@
-// Stage 3 play screen: real levels played with the letter wheel in the portrait layout.
-// The middle zone shows the ladder as rows of letter boxes; stage 4 replaces it with the 3D tower.
+// Play screen: real levels played with the letter wheel in the portrait layout.
+// With a WorldStage (stage 4) the middle zone shows the 3D word tower and the climber;
+// without one it falls back to the stage 3 rows of letter boxes.
+using System.Collections;
 using System.Collections.Generic;
 using KelimeZirvesi.Core;
 using KelimeZirvesi.UI;
+using KelimeZirvesi.World;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -13,6 +16,8 @@ namespace KelimeZirvesi.Game
     {
         public Lang language = Lang.tr;
         [Min(1)] public int level = 1;
+        [Tooltip("Optional 3D tower, climber and camera. Empty = 2D ladder rows.")]
+        public WorldStage stage;
 
         [Header("Icons")]
         public Texture2D iconShuffle;
@@ -25,6 +30,10 @@ namespace KelimeZirvesi.Game
         [Tooltip("One clip per selected letter, rising in pitch.")]
         public AudioClip[] letterClips;
         public AudioClip correctClip, bonusClip, wrongClip, alreadyClip, completeClip, shuffleClip;
+        public AudioClip[] climbClips;
+        public AudioClip fallClip, failClip, cheerClip;
+        [Tooltip("Looping background ambience.")]
+        public AudioClip ambientClip;
 
         static readonly Color Sky = new Color(0.98f, 0.66f, 0.45f);
         static readonly Color Panel = new Color(0.16f, 0.13f, 0.22f, 0.55f);
@@ -49,6 +58,15 @@ namespace KelimeZirvesi.Game
             ui = GetComponent<PortraitRoot>();
             audioSource = GetComponent<AudioSource>();
             audioSource.playOnAwake = false;
+            if (stage != null)
+            {
+                stage.ClimbStep += () => { if (climbClips != null && climbClips.Length > 0) Play(climbClips[rng.Next(climbClips.Length)], 0.45f); };
+                if (ambientClip != null)
+                {
+                    var amb = gameObject.AddComponent<AudioSource>();
+                    amb.clip = ambientClip; amb.loop = true; amb.volume = 0.35f; amb.Play();
+                }
+            }
             BuildLayout();
             LoadLevel(level);
         }
@@ -62,7 +80,13 @@ namespace KelimeZirvesi.Game
 
         void BuildLayout()
         {
-            ui.Root.style.backgroundColor = Sky;
+            // with the 3D world behind the panel only the controls get a soft backdrop
+            ui.Root.style.backgroundColor = stage != null ? Color.clear : Sky;
+            if (stage != null)
+            {
+                ui.Controls.style.backgroundColor = new Color(0.16f, 0.13f, 0.22f, 0.28f);
+                ui.Controls.style.borderTopLeftRadius = ui.Controls.style.borderTopRightRadius = 70;
+            }
 
             // HUD: level title on the left, hearts on the right
             var hud = ui.Hud;
@@ -155,7 +179,15 @@ namespace KelimeZirvesi.Game
             game = new LadderGame(data, language);
             title.text = $"{Strings.Get("level")} {level}";
             wheel.SetLetters(data.letters, language);
-            BuildLadder();
+            if (stage != null)
+            {
+                var shown = new string[game.Words.Length];
+                for (int i = 0; i < shown.Length; i++) shown[i] = TextUtil.Upper(game.Words[i], language);
+                stage.LoadLevel(game.Words, (i, p) => p < shown[i].Length ? shown[i][p].ToString() : game.Words[i][p].ToString());
+                ladder.Clear();
+                cells.Clear();
+            }
+            else BuildLadder();
             SetPreview("");
             overlay.style.display = DisplayStyle.None;
             RefreshHud();
@@ -192,6 +224,7 @@ namespace KelimeZirvesi.Game
 
         void RefreshLadder()
         {
+            if (stage != null) return;
             for (int i = 0; i < cells.Count; i++)
             {
                 string w = game.Words[i];
@@ -219,6 +252,7 @@ namespace KelimeZirvesi.Game
         void OnWord(string word)
         {
             SetPreview("");
+            if (game.Complete || game.Failed) return;
             var r = game.Submit(word);
             switch (r.kind)
             {
@@ -227,6 +261,7 @@ namespace KelimeZirvesi.Game
                     var great = Strings.Array("great");
                     Toast(great.Length > 0 ? great[rng.Next(great.Length)] : "!", Good);
                     Play(correctClip);
+                    if (stage != null) stage.Solved(r.index, r.climbFrom, r.climbTo, game.Active, r.complete, () => ShowEnd(true));
                     break;
                 case SubmitKind.Bonus:
                     Toast(Strings.Fmt("bonus", Progression.BonusWordCoins), new Color(0.98f, 0.78f, 0.2f));
@@ -244,12 +279,28 @@ namespace KelimeZirvesi.Game
                     wheel.Shake();
                     Toast(Strings.Get("wrong"), Bad);
                     Play(wrongClip);
+                    if (stage != null)
+                    {
+                        stage.Wrong(game.Active, r.failed);
+                        if (r.failed) Play(fallClip);
+                    }
                     break;
             }
             RefreshLadder();
             RefreshHud();
-            if (game.Complete) ShowEnd(true);
+            if (stage != null)
+            {
+                // the stage calls ShowEnd(true) once the climber has reached the summit
+                if (game.Failed) StartCoroutine(ShowEndLater(false, 1.4f));
+            }
+            else if (game.Complete) ShowEnd(true);
             else if (game.Failed) ShowEnd(false);
+        }
+
+        IEnumerator ShowEndLater(bool won, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            ShowEnd(won);
         }
 
         void ShuffleWheel()
@@ -266,6 +317,12 @@ namespace KelimeZirvesi.Game
             if (r == null) { Toast(Strings.Get("nothingToReveal"), Color.white); return; }
             RefreshLadder();
             Play(bonusClip);
+            if (stage != null)
+            {
+                stage.Revealed(r.index, r.pos);
+                if (r.solved != null) stage.Solved(r.solved.index, r.solved.climbFrom, r.solved.climbTo, game.Active, r.solved.complete, () => ShowEnd(true));
+                return;
+            }
             if (game.Complete) ShowEnd(true);
         }
 
@@ -307,7 +364,8 @@ namespace KelimeZirvesi.Game
             card.Add(again);
             overlay.Add(card);
             overlay.style.display = DisplayStyle.Flex;
-            if (won) Play(completeClip);
+            if (won) { Play(completeClip); Play(cheerClip, 0.6f); }
+            else Play(failClip);
         }
 
         void SetPreview(string word)
@@ -324,9 +382,9 @@ namespace KelimeZirvesi.Game
             toastUntil = Time.time + 1.2f;
         }
 
-        void Play(AudioClip clip)
+        void Play(AudioClip clip, float volume = 1f)
         {
-            if (clip != null) audioSource.PlayOneShot(clip);
+            if (clip != null) audioSource.PlayOneShot(clip, volume);
         }
     }
 }

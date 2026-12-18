@@ -1,7 +1,8 @@
 // Import settings for the bundled third-party assets, applied automatically when
 // Unity imports them (no manual Inspector steps):
-//  * Quaternius FBX: Bake Axis Conversion on; characters, outfits and animation
-//    libraries as Humanoid so every clip retargets onto every body; "_Loop" clips loop.
+//  * Quaternius FBX: Bake Axis Conversion on; characters and animation libraries as
+//    Humanoid so every clip retargets onto every body; "_Loop" clips loop. Outfits are
+//    Generic without an avatar: they are re-skinned onto the character's skeleton.
 //  * Textures: normal maps, linear data maps (ORM/roughness), UI images as sprites,
 //    mobile-friendly max sizes.
 //  * Audio: short effects decompressed on load, mono.
@@ -16,14 +17,23 @@ namespace KelimeZirvesi.EditorTools
         bool Ours => assetPath.StartsWith(Root);
         bool Under(string folder) => assetPath.StartsWith(Root + folder);
 
-        bool Humanoid => Under("Art/ThirdParty/QuaterniusCharacters") || Under("Art/ThirdParty/QuaterniusOutfits") || Under("Art/ThirdParty/QuaterniusAnimations");
+        bool Humanoid => Under("Art/ThirdParty/QuaterniusCharacters") || Under("Art/ThirdParty/QuaterniusAnimations");
 
         void OnPreprocessModel()
         {
             if (!Ours) return;
             var mi = (ModelImporter)assetImporter;
             if (assetPath.Contains("/Quaternius")) mi.bakeAxisConversion = true;
-            if (Humanoid)
+            if (Under("Art/ThirdParty/QuaterniusOutfits"))
+            {
+                // Outfit pieces are re-skinned onto the base character's skeleton (KZClimberBuilder),
+                // so they need no avatar of their own. Some outfits (Male_Peasant) lack hand bones and
+                // would fail Humanoid avatar creation.
+                mi.animationType = ModelImporterAnimationType.Generic;
+                mi.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+                mi.importAnimation = false;
+            }
+            else if (Humanoid)
             {
                 mi.animationType = ModelImporterAnimationType.Human;
                 mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;

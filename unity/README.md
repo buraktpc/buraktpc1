@@ -1,6 +1,6 @@
 # Kelime Zirvesi – Unity sürümü
 
-Durum: **Aşama 2 bitti; Aşama 3 (harf çarkı) kodu yazıldı, mantığı test edildi, Unity içinde henüz denenmedi.** 3D sahne ve karakter henüz yok.
+Durum: **Aşama 4 (3D kule, karakter, takip kamerası) bitti ve Unity 6.7'de (6000.7.0f1) Play modunda denendi.** Sıradaki: Aşama 5.
 Bu klasör yeni bir Unity projesine kopyalanacak şekilde hazırlanıyor (`Assets/KelimeZirvesi`).
 
 ## Aşama 1 – Analiz (mevcut durum)
@@ -20,7 +20,7 @@ Bu klasör yeni bir Unity projesine kopyalanacak şekilde hazırlanıyor (`Asset
 - `SaveData/SaveStore`: kayıt; web kayıt kodları (KZ1) Unity'de de açılıyor. Altın, elmas, yıldız, görünüm, ayar, görevler.
 - `Rewards`, `Progression`, `Catalog`: ekonomi, günlük görev, giriş takvimi, başarımlar, sandıklar, mağaza.
 
-## Aşama 3 – Harf çarkı (kod hazır, Unity'de denenmedi)
+## Aşama 3 – Harf çarkı (bitti, Unity'de denendi)
 - `Core/WheelInput`: sürükleyerek kelime kurma, geri kayınca son harfi silme, dokunarak tek tek harf seçme
   (son harfe dokununca silinir, ortadaki onay düğmesiyle gönderilir), karıştırma, dokunma alanı hesabı. 6 yeni test.
 - `Core/Strings` + `Resources/Strings`: web sürümünün 9 dildeki arayüz metinleri.
@@ -34,13 +34,35 @@ Bu klasör yeni bir Unity projesine kopyalanacak şekilde hazırlanıyor (`Asset
 - UGUI Canvas yerine UI Toolkit kullanıldı: Unity 6'nın yerleşik arayüzü, aynı "Scale With Screen Size 1080x1920" ayarına sahip.
 - Eksik: titreşim (Aşama 9), Android'de gerçek cihaz testi.
 
+## Aşama 4 – 3D kule, karakter, kamera (bitti, Unity'de denendi)
+Web sürümündeki `src/three/ladder.ts`, `climber.ts` ve `stage.ts` Unity'ye taşındı (`Scripts/World`):
+- `Tower3D`: her kelime için kar kaplı, buz sarkıtlı kaya çıkıntısı; önünde 3D harf taşları (boş: koyu, ipucu: krem,
+  bulunan: yeşil, açılırken dönüp parlıyor; aktif basamak nefes alıyor, yanlışta sallanıyor), aralarda sırayla sağa sola
+  geçen ahşap merdivenler, arkada sisli kaya sütun, zirvede dalgalanan bayrak ve sandık. Dokular dünya ölçüsünde döşeniyor.
+- `Climber`: Animator'lı maceracı. Yürüme, merdivene adım, tırmanma, sevinme, yanlışta sendeleme, canlar bitince düşüp
+  başında yıldızlar dönmesi, zirvede dans. Kelime bulununca ardışık çözülmüş basamaklar boyunca tırmanıyor.
+- `WorldStage`: kule genişliğini ekrana sığdıran, karakteri yumuşakça takip eden dikey kamera. Görüntü HUD ile çark
+  arasındaki boşluğa ortalanıyor (projeksiyon kaydırma). Tırmanırken merdiven sesleri, arka planda rüzgâr.
+- `WheelPlayScreen`: `stage` atanmışsa 3D dünyayı kullanıyor, atanmamışsa Aşama 3'teki 2D satırlara dönüyor.
+- Karakter (`Editor/KZWorldSetup`): Quaternius gövdesi + Ranger kıyafeti aynı iskelete yeniden bağlanıyor. Gövdenin
+  kıyafetten taşan kısımları kesilip yalnızca baş, boyun ve eller bırakılıyor. Üstüne kürk şapka, gözlük, kırmızı atkı ve
+  yatak rulolu deri sırt çantası takılıyor (sanat yönü). Animasyon kütüphanesinde merdiven tırmanma klibi olmadığı için
+  `Climb_Ladder_Loop` insansı kas eğrileriyle kodla üretiliyor.
+- Görünüm: gün batımı HDRI gökyüzü, sıcak güneş ve yumuşak gölge, şeftali rengi sis, karlı zemin, KayKit ağaç ve kayalar.
+  Poly Haven kaya ve kar dokularının gri ve parlak kopyaları üretiliyor.
+- Düzeltme: `Male_Peasant` gibi el kemiği olmayan kıyafetler artık Humanoid avatar hatası vermiyor
+  (kıyafetler avatarsız Generic olarak alınıyor).
+- Menü: **Kelime Zirvesi > Kule Oyun Sahnesini Kur** malzemeleri, karakter prefab'ını, Animator'ı ve
+  `Scenes/Game.unity` sahnesini tek tıkla kurar (`Generated/` klasörüne yazar, sahneyi Build listesinde ilk sıraya koyar).
+- Eksik: joker harfler ve özel basamaklar (Aşama 7), kar taneleri ve konfeti (Aşama 9), farklı dünyaların temaları (Aşama 8).
+
 ### Unity'de deneme
-1. Unity Hub > New project > Unity 6 > **Universal 3D**.
+1. Unity Hub > New project > Unity 6 > **Universal 3D** (6000.7'de: URP boş şablonu).
 2. Bu repodaki `unity/Assets/KelimeZirvesi` klasörünü projenin `Assets` klasörüne kopyala.
-3. Menüden **Kelime Zirvesi > Çark Test Sahnesini Kur**, Game penceresinde **1080x1920** çözünürlüğünü ekle, Play.
+3. Menüden **Kelime Zirvesi > Kule Oyun Sahnesini Kur** (yalnızca çark için: **Çark Test Sahnesini Kur**),
+   Game penceresinde **1080x1920** çözünürlüğünü ekle, Play.
 
 ## Sonraki aşamalar
-4. 3D: merdiven kulesi (kaya kule + ahşap merdiven, sis), karakter (yürüme/tırmanma/düşme/sevinme), dikey takip kamerası.
 5. Oyun ekranı ve arayüz: **yalnızca dikey 9:16**, referans 1080×1920, Safe Area; üst %10 HUD, orta %55 dünya, alt %35 çark.
 6. Bölüm verisi + Unity içi **Level Editor** (oluştur, doğrula, hatalıyı kaydetme, toplu içe/dışa aktar).
 7. Özel basamaklar (joker, altın, buzlu, sandık, çift ödül…) ve güçlendirmeler.
