@@ -1,6 +1,6 @@
 # Kelime Zirvesi – Unity sürümü
 
-Durum: **Aşama 2 (kelime motoru) tamamlandı ve test edildi.** Sahne, karakter ve arayüz henüz yok.
+Durum: **Aşama 2 bitti; Aşama 3 (harf çarkı) kodu yazıldı, mantığı test edildi, Unity içinde henüz denenmedi.** 3D sahne ve karakter henüz yok.
 Bu klasör yeni bir Unity projesine kopyalanacak şekilde hazırlanıyor (`Assets/KelimeZirvesi`).
 
 ## Aşama 1 – Analiz (mevcut durum)
@@ -20,8 +20,26 @@ Bu klasör yeni bir Unity projesine kopyalanacak şekilde hazırlanıyor (`Asset
 - `SaveData/SaveStore`: kayıt; web kayıt kodları (KZ1) Unity'de de açılıyor. Altın, elmas, yıldız, görünüm, ayar, görevler.
 - `Rewards`, `Progression`, `Catalog`: ekonomi, günlük görev, giriş takvimi, başarımlar, sandıklar, mağaza.
 
+## Aşama 3 – Harf çarkı (kod hazır, Unity'de denenmedi)
+- `Core/WheelInput`: sürükleyerek kelime kurma, geri kayınca son harfi silme, dokunarak tek tek harf seçme
+  (son harfe dokununca silinir, ortadaki onay düğmesiyle gönderilir), karıştırma, dokunma alanı hesabı. 6 yeni test.
+- `Core/Strings` + `Resources/Strings`: web sürümünün 9 dildeki arayüz metinleri.
+- `UI/LetterWheel` (UI Toolkit): harf kutuları, harfler arası turuncu çizgi, parmağı izleyen çizgi, seçilince büyüme,
+  yanlışta titreme, doğruda zıplama, ipucu harfini sarı gösterme.
+- `UI/PortraitRoot`: 1080x1920 referanslı ölçekleme (genişliğe göre), Safe Area, üst %10 / orta %55 / alt %35 bölgeleri,
+  yalnızca dikey yön.
+- `Game/WheelPlayScreen`: gerçek bölümlerle oynanan test ekranı. Ortada merdiven şimdilik kutu satırları (Aşama 4'te 3D kule gelecek),
+  can, ipucu, karıştır, bölüm sonu ve kaybetme penceresi, harf sesleri.
+- Menü: **Kelime Zirvesi > Çark Test Sahnesini Kur** sahneyi, ikonları, sesleri ve dikey ayarları tek tıkla kurar.
+- UGUI Canvas yerine UI Toolkit kullanıldı: Unity 6'nın yerleşik arayüzü, aynı "Scale With Screen Size 1080x1920" ayarına sahip.
+- Eksik: titreşim (Aşama 9), Android'de gerçek cihaz testi.
+
+### Unity'de deneme
+1. Unity Hub > New project > Unity 6 > **Universal 3D**.
+2. Bu repodaki `unity/Assets/KelimeZirvesi` klasörünü projenin `Assets` klasörüne kopyala.
+3. Menüden **Kelime Zirvesi > Çark Test Sahnesini Kur**, Game penceresinde **1080x1920** çözünürlüğünü ekle, Play.
+
 ## Sonraki aşamalar
-3. Harf çarkı + dokunmatik (sürükle/dokun, geri al, karıştır, hata titremesi).
 4. 3D: merdiven kulesi (kaya kule + ahşap merdiven, sis), karakter (yürüme/tırmanma/düşme/sevinme), dikey takip kamerası.
 5. Oyun ekranı ve arayüz: **yalnızca dikey 9:16**, referans 1080×1920, Safe Area; üst %10 HUD, orta %55 dünya, alt %35 çark.
 6. Bölüm verisi + Unity içi **Level Editor** (oluştur, doğrula, hatalıyı kaydetme, toplu içe/dışa aktar).

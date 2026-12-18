@@ -155,4 +155,96 @@ public class CoreTests
         Assert.Equal(StepResult.Solved, c.Step("bey"));
         Assert.Null(ClassicLadder.Solve("kal", "xyz", dict));
     }
+
+    [Fact] public void WheelDragBacktrackAndSubmit()
+    {
+        var w = new WheelInput(new[] { "k", "a", "l", "e" });
+        Assert.Equal(WheelChange.Added, w.Press(0));
+        Assert.Equal(WheelChange.Added, w.Move(1));
+        Assert.Equal(WheelChange.None, w.Move(1));          // still on the same tile
+        Assert.Equal(WheelChange.Added, w.Move(2));
+        Assert.Equal(WheelChange.None, w.Move(0));          // used letter, not the previous one
+        Assert.Equal(WheelChange.Removed, w.Move(1));       // slide back undoes "l"
+        Assert.Equal("ka", w.Word);
+        Assert.Equal(WheelChange.Added, w.Move(2));
+        Assert.Equal("kal", w.Release());
+        Assert.Empty(w.Path);
+        Assert.Null(w.Release());
+    }
+
+    [Fact] public void WheelTapEntry()
+    {
+        var w = new WheelInput(new[] { "k", "a", "l" });
+        w.Press(0); Assert.Null(w.Release());               // tap keeps the letter
+        Assert.True(w.Tapping);
+        w.Press(1); w.Release(); w.Press(2); w.Release();
+        Assert.Equal("kal", w.Word);
+        Assert.Equal(WheelChange.Removed, w.Press(2));      // tapping the last letter removes it
+        Assert.Null(w.Release());
+        Assert.Equal("ka", w.Word);
+        Assert.Equal(WheelChange.None, w.Press(0));         // already used
+        Assert.Equal("ka", w.SubmitTap());
+        Assert.False(w.Tapping);
+        // a drag that starts in tap mode submits the whole word
+        w.Press(2); w.Release(); w.Press(1); w.Move(0);
+        Assert.Equal("lak", w.Release());
+    }
+
+    [Fact] public void WheelShuffleKeepsLettersAndMapping()
+    {
+        var src = new[] { "a", "b", "c", "d", "e" };
+        var w = new WheelInput(src);
+        w.Press(0);
+        w.Shuffle(new Random(7));
+        Assert.Empty(w.Path);
+        Assert.NotEqual(string.Join("", src), string.Join("", w.Letters));
+        Assert.Equal(src.OrderBy(x => x), w.Letters.OrderBy(x => x));
+        for (int slot = 0; slot < 5; slot++) Assert.Equal(src[w.Order[slot]], w.Letters[slot]);
+        Assert.Equal("d", w.Letters[w.SlotOfOriginal(3)]);
+        var same = new WheelInput(new[] { "a", "a", "a" });
+        same.Shuffle(new Random(1));                          // nothing to change, must not hang
+        Assert.Equal("aaa", string.Join("", same.Letters));
+    }
+
+    [Fact] public void WheelGeometry()
+    {
+        for (int n = 3; n <= 7; n++)
+        {
+            WheelInput.Metrics(600, n, out float ring, out float tile);
+            WheelInput.SlotPosition(0, n, ring, out float x0, out float y0);
+            WheelInput.SlotPosition(1, n, ring, out float x1, out float y1);
+            Assert.True(Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) > tile, $"tiles overlap at {n}");
+            Assert.True(ring + tile / 2 <= 300, $"tile leaves the wheel at {n}");
+            for (int i = 0; i < n; i++)
+            {
+                WheelInput.SlotPosition(i, n, ring, out float x, out float y);
+                Assert.Equal(i, WheelInput.HitTest(x + 3, y - 3, n, ring, tile * 0.42f));
+            }
+            Assert.Equal(-1, WheelInput.HitTest(0, 0, n, ring, tile * 0.42f));   // centre is empty
+        }
+        WheelInput.SlotPosition(0, 4, 100, out float tx, out float ty);
+        Assert.True(Math.Abs(tx) < 1e-3 && Math.Abs(ty + 100) < 1e-3);           // slot 0 at the top
+    }
+
+    [Fact] public void UnityLevelCopiesMatchWebData()
+    {
+        string res = Path.Combine(DataDir, "../../unity/Assets/KelimeZirvesi/Resources/Levels");
+        foreach (var l in TextUtil.Langs)
+            Assert.Equal(File.ReadAllText(Path.Combine(DataDir, $"levels-{l}.json")), File.ReadAllText(Path.Combine(res, $"levels-{l}.json")));
+    }
+
+    [Fact] public void InterfaceStringsInAllLanguages()
+    {
+        string dir = Path.Combine(DataDir, "../../unity/Assets/KelimeZirvesi/Resources/Strings");
+        Strings.Source = l => File.ReadAllText(Path.Combine(dir, $"strings-{l}.json"));
+        Assert.Equal("Bölüm", Strings.Get(Lang.tr, "level"));
+        Assert.Equal("Kolay", Strings.Get(Lang.tr, "diff.easy"));
+        Strings.Ui = Lang.tr;
+        Assert.Equal("Bonus kelime! +2", Strings.Fmt("bonus", 2));
+        Assert.Equal(5, Strings.Array("worlds").Length);
+        Assert.Equal("missing.key", Strings.Get("missing.key"));
+        foreach (var l in TextUtil.Langs)
+            foreach (var k in new[] { "level", "shuffle", "hint", "tooShort", "already", "wrong", "bonus", "complete", "next", "failed", "tryAgain" })
+                Assert.NotEqual(k, Strings.Get(l, k));
+    }
 }

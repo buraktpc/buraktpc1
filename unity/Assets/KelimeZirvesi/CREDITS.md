@@ -26,5 +26,5 @@ Web sürümündeki modeller (Quaternius Universal Animation Library ve Stylized 
 
 | Klasör | Paket | Üretici | Lisans | Not |
 |---|---|---|---|---|
-| `Art/ThirdParty/GameIcons` | game-icons.net (31 ikon, 256 px beyaz PNG'ye çevrildi) | Lorc, Delapouite (game-icons.net) | CC BY 3.0, **oyunun künye ekranında isim verilmeli** | Joker, güçlendirici, sandık, ayar, menü ikonları. |
+| `Art/ThirdParty/GameIcons` | game-icons.net (39 ikon, 256 px beyaz PNG'ye çevrildi) | Lorc, Delapouite, Skoll, Zeromancer (game-icons.net) | CC BY 3.0, **oyunun künye ekranında isim verilmeli** | Joker, güçlendirici, sandık, ayar, menü ikonları. |
 | `Fonts` | Nunito, Baloo 2 (Google Fonts) | The Nunito Project Authors, The Baloo 2 Project Authors | SIL Open Font License 1.1 (`OFL-*.txt`) | Türkçe dahil 9 dilin tüm harflerini içeriyor (kontrol edildi). Fredoka Türkçe ğ/ş/İ içermediği için alınmadı. |
