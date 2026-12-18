@@ -66,8 +66,9 @@ export function migrate(raw: unknown): SaveData {
     ...base,
     ...r,
     v: 1,
-    lang: LANGS.includes(r.lang as Lang) ? (r.lang as Lang) : 'tr',
-    uiLang: LANGS.includes(r.uiLang as Lang) ? (r.uiLang as Lang) : (LANGS.includes(r.lang as Lang) ? (r.lang as Lang) : 'tr'),
+    // the interface language decides the word language too
+    lang: LANGS.includes(r.uiLang as Lang) ? (r.uiLang as Lang) : LANGS.includes(r.lang as Lang) ? (r.lang as Lang) : 'tr',
+    uiLang: LANGS.includes(r.uiLang as Lang) ? (r.uiLang as Lang) : LANGS.includes(r.lang as Lang) ? (r.lang as Lang) : 'tr',
     stars: { ...base.stars, ...(r.stars ?? {}) },
     equipped: { ...base.equipped, ...(r.equipped ?? {}) },
     settings: { ...base.settings, ...(r.settings ?? {}) },

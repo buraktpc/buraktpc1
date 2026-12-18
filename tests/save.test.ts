@@ -41,6 +41,7 @@ describe('save + rewards', () => {
     expect(d.settings).toMatchObject({ music: false, sfx: true, vibration: true });
     expect(['high', 'low']).toContain(d.settings.quality);
     expect(d.uiLang).toBe('tr');
+    expect(migrate({ lang: 'en', uiLang: 'de' }).lang).toBe('de'); // words follow the interface
     expect(d.lang).toBe('tr');
     expect(d.owned).toContain('outfit_red');
   });

@@ -35,13 +35,13 @@ npx cap open ios       # Xcode (macOS) → Run / Archive
 | Joker harfler: bazı merdivenlerde harf jetonu durur, dağcı geçerken sırt çantasına toplar; çantaya dokununca harf ilgili boş kutucuğa yerleşir | ✅ |
 | Süre: her bölümde sayaç (duraklatınca durur), bitişte süre ve en iyi süre, yeni rekor bildirimi | ✅ |
 | 5 dünya × 12 bölüm × 9 dil = 540 doğrulanmış bölüm (Karlı Dağlar, Yeşil Orman, Çöl, Volkanik, Gökyüzü Adaları) | ✅ |
-| Diller: arayüz varsayılan olarak **Türkçe**; ekstra olarak English, Deutsch, Español, Français, Italiano, Português, Nederlands, Polski. Arayüz dili ve kelime dili Ayarlar'dan ayrı ayrı seçilir, her kelime dilinin kendi ilerlemesi var | ✅ |
+| Diller: arayüz varsayılan olarak **Türkçe**; ekstra olarak English, Deutsch, Español, Français, Italiano, Português, Nederlands, Polski. Ayarlar'da tek dil seçimi var: oyun Türkçeyse yalnızca Türkçe kelimeler, İngilizceyse yalnızca İngilizce kelimeler çıkar (9 dilin hepsinde arayüz ve kelimeler aynı dildedir); her dilin kendi ilerlemesi var | ✅ |
 | Zorluk eğrisi: öğretici → kolay → orta → zor (çark 4→7 harf, 2→7 basamak, can 5→3, ücretsiz ipucu 3→1) | ✅ |
 | İpuçları: harf aç, ilk harf, doğru harf önerisi, kelimeyi tamamla, ekstra can (ücretsiz / altın / reklam) | ✅ |
 | Bonus kelimeler (sözlükte olan ama merdivende olmayan kelimeler) altın kazandırır | ✅ |
 | Yıldız (hata/ipucu sayısına göre), altın, hazine sandıkları, günlük görevler, 7 günlük giriş ödülü, 11 başarım | ✅ |
 | Mağaza: kıyafet, çanta, ekipman, görünüm, çark teması (3D karakterde anında görünür) | ✅ |
-| İstatistik, kelime koleksiyonu, ayarlar (müzik/ses/titreşim/arayüz dili/kelime dili/grafik kalitesi), ilerleme sıfırlama | ✅ |
+| İstatistik, kelime koleksiyonu, ayarlar (müzik/ses/titreşim/dil/grafik kalitesi), ilerleme sıfırlama | ✅ |
 | Otomatik kayıt (cihazda), çevrimdışı oynanış | ✅ |
 | 3D: gerçek 3D modeller (ağaç, kaya, bitki, çiçek, mantar), gürültüyle üretilmiş arazi ve dağlar, rüzgârda sallanan yapraklar, bulutlu gökyüzü, gökyüzünden görüntü tabanlı aydınlatma, yumuşak gölgeler, bloom (Yüksek kalite), lav akıntıları, uçan adalar | ✅ |
 | Dağcı: iskeletli, rigli karakter ve gerçek animasyon klipleri (bekleme, etrafa bakma, tırmanma, sevinme, ağlama, darbe, düşme, kalkma, takla, dans); kıyafet renkleri, bere/şapka, atkı, sırt çantası ve ekipman kemiklere bağlı | ✅ |

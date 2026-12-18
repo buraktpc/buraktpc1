@@ -162,20 +162,20 @@ async function run(viewport, label) {
   await p.evaluate(() => window.__game.app.open('settings'));
   const uiDefault = await p.evaluate(() => document.documentElement.lang);
   uiDefault === 'tr' ? ok('interface defaults to Turkish') : fail(`ui lang ${uiDefault}`);
-  await p.selectOption('[data-testid=word-lang]', 'en');
+  // one language setting: interface and words switch together
+  await p.selectOption('[data-testid=lang]', 'en');
   await p.waitForTimeout(600);
-  const en = await p.evaluate(() => window.__game.app.store.unlocked('en'));
-  en === 1 ? ok('English words have their own progress') : fail('lang progress');
-  for (const l of ['de', 'es', 'fr', 'it', 'pt', 'nl', 'pl']) {
-    await p.selectOption('[data-testid=word-lang]', l);
-    await p.waitForTimeout(300);
-  }
-  await p.selectOption('[data-testid=ui-lang]', 'en');
-  await p.waitForTimeout(400);
   const title = await p.locator('[data-testid=settings] h1').first().textContent().catch(() => '');
   /Settings/i.test(title ?? '') ? ok('interface switches to English') : fail(`ui title ${title}`);
-  await p.selectOption('[data-testid=ui-lang]', 'tr');
-  await p.selectOption('[data-testid=word-lang]', 'tr');
+  const en = await p.evaluate(() => { const d = window.__game.app.store.data; return d.lang === 'en' && d.uiLang === 'en' && window.__game.app.store.unlocked('en') === 1; });
+  en ? ok('English interface plays English words with own progress') : fail('lang progress');
+  for (const l of ['de', 'es', 'fr', 'it', 'pt', 'nl', 'pl']) {
+    await p.selectOption('[data-testid=lang]', l);
+    await p.waitForTimeout(300);
+    const both = await p.evaluate(() => { const a = window.__game.app; a.play(1); const w = a.game.game.words; a.open('settings'); return [a.store.data.lang, a.store.data.uiLang, document.documentElement.lang, w.join(',')]; });
+    both[0] === l && both[1] === l && both[2] === l ? ok(`${l}: interface and words match (${both[3]})`) : fail(`${l} mismatch ${both}`);
+  }
+  await p.selectOption('[data-testid=lang]', 'tr');
   await p.waitForTimeout(400);
   await ctx.close();
 }

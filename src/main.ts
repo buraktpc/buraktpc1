@@ -28,8 +28,8 @@ class App implements Nav {
 
   constructor() {
     setLang(this.store.data.lang);
-    setUiLang(this.store.data.uiLang);
-    document.documentElement.lang = this.store.data.uiLang;
+    setUiLang(this.store.data.lang);
+    document.documentElement.lang = this.store.data.lang;
     audio.setMusic(this.store.data.settings.music);
     audio.setSfx(this.store.data.settings.sfx);
     this.stage = new Stage(document.getElementById('scene') as HTMLCanvasElement, this.store.data.equipped, this.store.data.settings.quality);
@@ -89,20 +89,18 @@ class App implements Nav {
     this.ui.append(el);
   }
 
+  /** One language setting: the interface and the puzzle words always match. */
   setLang(l: Lang) {
-    this.store.update((d) => { d.lang = l; });
+    this.store.update((d) => { d.lang = l; d.uiLang = l; });
     setLang(l);
+    setUiLang(l);
+    document.documentElement.lang = l;
+    document.title = S().title;
     this.showBackdrop();
     this.open(this.current === 'game' ? 'menu' : (this.current as Parameters<Nav['open']>[0]));
   }
 
-  setUiLang(l: Lang) {
-    this.store.update((d) => { d.uiLang = l; });
-    setUiLang(l);
-    document.documentElement.lang = l;
-    document.title = S().title;
-    this.open(this.current === 'game' ? 'menu' : (this.current as Parameters<Nav['open']>[0]));
-  }
+  setUiLang(l: Lang) { this.setLang(l); }
 
   refreshCoins() {
     document.querySelectorAll('[data-coins]').forEach((el) => { el.innerHTML = ''; el.append(coinIcon(), String(this.store.data.coins)); });

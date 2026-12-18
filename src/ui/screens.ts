@@ -242,8 +242,7 @@ export function settingsScreen(store: SaveStore, nav: Nav): HTMLElement {
   return h('div', { class: 'screen list-screen', 'data-testid': 'settings' }, header(s.settings, nav, store),
     h('div', { class: 'card-list' },
       toggle('🎵 ' + s.music, 'music'), toggle('🔊 ' + s.sfx, 'sfx'), toggle('📳 ' + s.vibration, 'vibration'),
-      langSelect('🌐 ' + s.uiLanguage, store.data.uiLang, 'ui-lang', (l) => nav.setUiLang(l)),
-      langSelect('🔤 ' + s.wordLanguage, store.data.lang, 'word-lang', (l) => nav.setLang(l)),
+      langSelect('🌐 ' + s.language, store.data.lang, 'lang', (l) => nav.setLang(l)),
       h('div', { class: 'set-row' }, h('span', {}, '✨ ' + s.quality), h('div', { class: 'seg' },
         h('button', { class: q === 'high' ? 'on' : '', onclick: () => { click(); nav.setQuality('high'); } }, s.qualityHigh),
         h('button', { class: q === 'low' ? 'on' : '', onclick: () => { click(); nav.setQuality('low'); } }, s.qualityLow))),
@@ -256,7 +255,7 @@ export function settingsScreen(store: SaveStore, nav: Nav): HTMLElement {
           h('button', { class: 'btn small', onclick: () => {
             const code = window.prompt(s.importPrompt);
             if (!code) return;
-            if (store.importCode(code)) { toast(s.importOk, 'good'); nav.setUiLang(store.data.uiLang); nav.setLang(store.data.lang); } else toast(s.importFail, 'bad');
+            if (store.importCode(code)) { toast(s.importOk, 'good'); nav.setLang(store.data.uiLang); } else toast(s.importFail, 'bad');
           } }, s.importSave))),
       h('button', { class: 'btn danger', onclick: () => { if (window.confirm(s.resetConfirm)) { store.reset(); nav.equipChanged(); nav.open('menu'); } } }, s.resetProgress)),
     h('p', { class: 'muted center small' }, 'v0.1.0'));
