@@ -29,6 +29,14 @@ namespace KelimeZirvesi.EditorTools
                 mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                 mi.importAnimation = Under("Art/ThirdParty/QuaterniusAnimations");
             }
+            else if (Under("Art/ThirdParty/KayKitAdventurers/Characters") || Under("Art/ThirdParty/KayKitAdventurers/Animations"))
+            {
+                // KayKit Rig_Medium: characters and animation files share one bone hierarchy
+                mi.animationType = ModelImporterAnimationType.Generic;
+                mi.importAnimation = Under("Art/ThirdParty/KayKitAdventurers/Animations");
+                mi.importCameras = false;
+                mi.importLights = false;
+            }
             else if (Under("Art/ThirdParty"))
             {
                 // static props and vegetation
@@ -65,7 +73,7 @@ namespace KelimeZirvesi.EditorTools
             if (!Ours) return;
             var ti = (TextureImporter)assetImporter;
             string name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-            if (Under("Art/ThirdParty/CartoonUI") || Under("Art/ThirdParty/WordTiles") || Under("Art/UI"))
+            if (Under("Art/ThirdParty/CartoonUI") || Under("Art/ThirdParty/GameIcons") || Under("Art/ThirdParty/WordTiles") || Under("Art/UI"))
             {
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;

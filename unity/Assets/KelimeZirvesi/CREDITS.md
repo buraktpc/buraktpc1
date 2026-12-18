@@ -17,6 +17,14 @@ Bu klasöre yalnızca yeniden dağıtımına izin verilen (CC0) paketler kondu; 
 | `Art/ThirdParty/Textures/Ice` | Photorealistic Texture Pack 1 | Screaming Brain Studios | Buz dokuları (512 px). |
 | `Art/ThirdParty/Skies/HDRI` | snow_field_2, kloofendal_48d, syferfontein_1d, qwantani_dusk_2, kloppenheim_06, qwantani_sunset (puresky, 2K) | Poly Haven (polyhaven.com) | Dünya başına gökyüzü ve görüntü tabanlı ışık. |
 | `Art/ThirdParty/Textures/PolyHaven` | snow_02, rock_face, cliff_side, brown_planks_04, mossy_rock, coast_sand_01, dark_rock, bark_brown_02 (1K) | Poly Haven | Renk, normal (OpenGL) ve pürüzlülük haritaları. |
+| `Art/ThirdParty/KayKitAdventurers` | KayKit Adventurers 2.0 (Free) | Kay Lousberg | 6 stilize maceracı karakter (ortak Rig_Medium iskeleti), temel animasyonlar ve birkaç eşya. CC0. |
 | `Audio/Sfx` | 400+ Sounds Pack | Chequered Ink (ci.itch.io) | Seçilmiş 47 ses, mono OGG'ye çevrildi (`letter_1..9` = Match Three ksilofon notaları). |
 
 Web sürümündeki modeller (Quaternius Universal Animation Library ve Stylized Nature MegaKit) de CC0'dır, bkz. `public/models/LICENSE.txt`.
+
+## CC0 olmayan ama yeniden dağıtılabilen
+
+| Klasör | Paket | Üretici | Lisans | Not |
+|---|---|---|---|---|
+| `Art/ThirdParty/GameIcons` | game-icons.net (31 ikon, 256 px beyaz PNG'ye çevrildi) | Lorc, Delapouite (game-icons.net) | CC BY 3.0, **oyunun künye ekranında isim verilmeli** | Joker, güçlendirici, sandık, ayar, menü ikonları. |
+| `Fonts` | Nunito, Baloo 2 (Google Fonts) | The Nunito Project Authors, The Baloo 2 Project Authors | SIL Open Font License 1.1 (`OFL-*.txt`) | Türkçe dahil 9 dilin tüm harflerini içeriyor (kontrol edildi). Fredoka Türkçe ğ/ş/İ içermediği için alınmadı. |
