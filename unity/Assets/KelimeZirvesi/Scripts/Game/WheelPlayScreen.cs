@@ -3,10 +3,12 @@
 // without one it falls back to the stage 3 rows of letter boxes.
 // Economy: the HUD shows coins and diamonds from the Wallet (always in sync); the hint button opens a
 // tray of four hints (free ones first, then bought); the gold and diamond counters open the shop;
+// the scroll button opens the daily and weekly quests;
 // a won level opens the reward screen.
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using KelimeZirvesi.Core;
 using KelimeZirvesi.UI;
 using KelimeZirvesi.World;
@@ -53,7 +55,8 @@ namespace KelimeZirvesi.Game
         LadderGame game;
         LetterWheel wheel;
         Label title, hearts, preview, toast, coinLabel, gemLabel, hintCount;
-        VisualElement ladder, overlay, previewBox, coinPill, gemPill, hintBadge, hintPrice, hintTray;
+        VisualElement ladder, overlay, previewBox, coinPill, gemPill, hintBadge, hintPrice, hintTray, questBadge;
+        Label questCount;
         readonly List<List<Label>> cells = new List<List<Label>>();
         readonly System.Random rng = new System.Random();
         float toastUntil;
@@ -71,6 +74,7 @@ namespace KelimeZirvesi.Game
             audioSource.playOnAwake = false;
             eco = EconomyService.Instance;
             eco.Wallet.Changed += OnWalletChanged;
+            eco.Quests.Changed += RefreshQuestBadge;
             if (stage != null)
             {
                 stage.ClimbStep += () => { if (climbClips != null && climbClips.Length > 0) Play(climbClips[rng.Next(climbClips.Length)], 0.45f); };
@@ -86,7 +90,7 @@ namespace KelimeZirvesi.Game
             if (eco.Daily.Status() == LoginStatus.Available) StartCoroutine(ShowDailySoon());
         }
 
-        void OnDestroy() { if (eco != null) eco.Wallet.Changed -= OnWalletChanged; }
+        void OnDestroy() { if (eco != null) { eco.Wallet.Changed -= OnWalletChanged; eco.Quests.Changed -= RefreshQuestBadge; } }
 
         void Update()
         {
@@ -168,6 +172,7 @@ namespace KelimeZirvesi.Game
             toast.style.opacity = 0;
             top.Add(toast);
             c.Add(top);
+            top.Add(QuestButton());
 
             var row = new VisualElement();
             row.style.flexGrow = 1;
@@ -323,6 +328,7 @@ namespace KelimeZirvesi.Game
             holdHud = false;
             RefreshWallet(false);
             RefreshHud();
+            RefreshQuestBadge();
         }
 
         void BuildLadder()
@@ -664,6 +670,172 @@ namespace KelimeZirvesi.Game
                 else Toast(Strings.Get(c == Currency.coins ? "notEnough" : "eco.notEnoughGems"), BadDark);
             }));
             return b;
+        }
+
+        // ---------------- quests ----------------
+
+        VisualElement QuestButton()
+        {
+            var b = new VisualElement().Image("round_blue");
+            b.name = "questButton";
+            b.style.position = Position.Absolute;
+            b.style.left = 34; b.style.top = 4;
+            b.style.width = b.style.height = 112;
+            b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
+            b.style.paddingBottom = 8;
+            b.Add(Ui.Icon("quest", 78));
+            questBadge = new VisualElement().Image("badge");
+            questBadge.style.position = Position.Absolute;
+            questBadge.style.width = questBadge.style.height = 50;
+            questBadge.style.right = -8; questBadge.style.top = -8;
+            questBadge.style.justifyContent = Justify.Center;
+            questCount = Ui.Text("0", 28, Color.white, 3, BadDark);
+            questBadge.Add(questCount);
+            questBadge.pickingMode = PickingMode.Ignore;
+            b.Add(questBadge);
+            b.AddManipulator(new Clickable(() => { Ui.Press(b); ShowQuests(false); }));
+            return b;
+        }
+
+        void RefreshQuestBadge()
+        {
+            if (questBadge == null) return;
+            int n = eco.Quests.Claimable;
+            questBadge.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            questCount.text = n.ToString();
+        }
+
+        void ShowQuests(bool weekly)
+        {
+            if (game != null && (game.Complete || game.Failed)) return;
+            if (overlay.style.display == DisplayStyle.Flex && holdHud) return;
+            CloseHintTray();
+            wheel.ClearSelection();
+            overlay.Clear();
+            var card = Card(Strings.Get("eco.quest.title"), 980);
+            var body = card[0];
+            body.style.paddingLeft = body.style.paddingRight = 34;
+            var tabs = new VisualElement();
+            tabs.style.flexDirection = FlexDirection.Row;
+            tabs.style.marginBottom = 10;
+            var list = new VisualElement();
+            list.style.width = Length.Percent(100);
+            var note = Ui.Text("", 32, new Color(0.45f, 0.3f, 0.2f));
+            note.style.whiteSpace = WhiteSpace.Normal;
+            note.style.marginTop = 14;
+            Action<bool> fill = null;
+            fill = w =>
+            {
+                tabs.Clear();
+                foreach (var tw in new[] { false, true })
+                {
+                    var t = tw;
+                    var tab = Ui.Button(Strings.Get(t ? "eco.quest.weekly" : "eco.quest.daily"), t == w ? "btn_orange" : "btn_blue", () => fill(t), 300, 100);
+                    tab.style.marginLeft = tab.style.marginRight = 8;
+                    if (t != w) tab.style.opacity = 0.75f;
+                    tabs.Add(tab);
+                }
+                FillQuests(list, w, () => fill(w));
+                note.text = Strings.Get(w ? "eco.quest.weeklyReset" : "eco.quest.dailyReset");
+            };
+            body.Add(tabs);
+            body.Add(list);
+            body.Add(note);
+            var close = Ui.Button(Strings.Get("eco.shop.close"), "btn_orange", () => { if (!holdHud) CloseOverlay(); }, 420, 110);
+            close.style.marginTop = 18;
+            body.Add(close);
+            fill(weekly);
+            OpenOverlay(card);
+        }
+
+        void FillQuests(VisualElement list, bool weekly, Action refill)
+        {
+            list.Clear();
+            var qs = weekly ? eco.Quests.Weekly : eco.Quests.Daily;
+            for (int i = 0; i < qs.Count; i++)
+            {
+                var q = qs[i];
+                int index = i;
+                list.Add(QuestRow(Strings.Fmt("eco.quest.kind." + q.kind, q.target), q.progress, q.target, q.item, q.reward, q.claimed,
+                    row => { if (eco.Quests.Claim(weekly, index)) QuestPaid(row, q.item, q.reward, refill); }));
+            }
+            if (!weekly)
+            {
+                var done = qs.Count(q => QuestManager.Done(q));
+                list.Add(QuestRow(Strings.Get("eco.quest.allDaily"), done, qs.Count, eco.Config.dailyAllItem, eco.Config.dailyAllAmount, eco.Quests.AllDailyClaimed,
+                    row => { if (eco.Quests.ClaimAllDaily()) QuestPaid(row, eco.Config.dailyAllItem, eco.Config.dailyAllAmount, refill); }));
+            }
+        }
+
+        VisualElement QuestRow(string title, int progress, int target, string item, int amount, bool claimed, Action<VisualElement> claim)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.height = 160;
+            row.style.borderBottomWidth = 3;
+            row.style.borderBottomColor = new Color(0.85f, 0.72f, 0.55f, 0.6f);
+            var left = new VisualElement();
+            left.style.flexGrow = 1;
+            var t = Ui.Text(title, 38, Ui.Ink);
+            t.style.unityTextAlign = TextAnchor.MiddleLeft;
+            t.style.whiteSpace = WhiteSpace.Normal;
+            left.Add(t);
+            var bar = new VisualElement();
+            bar.style.height = 30; bar.style.width = 470; bar.style.marginTop = 10;
+            bar.style.backgroundColor = new Color(0.86f, 0.78f, 0.66f);
+            bar.Radius(15);
+            var fillBar = new VisualElement();
+            fillBar.style.height = Length.Percent(100);
+            fillBar.style.width = Length.Percent(100f * Mathf.Clamp01(progress / (float)Mathf.Max(1, target)));
+            fillBar.style.backgroundColor = progress >= target ? new Color(0.3f, 0.72f, 0.33f) : new Color(0.98f, 0.66f, 0.2f);
+            fillBar.Radius(15);
+            bar.Add(fillBar);
+            var count = Ui.Text(Mathf.Min(progress, target) + " / " + target, 24, Color.white, 3, Ui.OutlineDark);
+            count.style.position = Position.Absolute;
+            count.style.left = 0; count.style.right = 0; count.style.top = -2;
+            bar.Add(count);
+            left.Add(bar);
+            row.Add(left);
+
+            var right = new VisualElement();
+            right.style.width = 250;
+            right.style.alignItems = Align.Center;
+            var reward = new VisualElement();
+            reward.style.flexDirection = FlexDirection.Row;
+            reward.style.alignItems = Align.Center;
+            reward.Add(Ui.Icon(ItemIcon(item), 56));
+            var amt = Ui.Text(amount.ToString("N0"), 38, Ui.Ink);
+            amt.style.marginLeft = 6;
+            reward.Add(amt);
+            right.Add(reward);
+            if (claimed)
+            {
+                right.Add(Ui.Text(Strings.Get("eco.quest.done"), 32, new Color(0.2f, 0.55f, 0.25f)));
+                row.style.opacity = 0.6f;
+            }
+            else if (progress >= target)
+            {
+                var b = Ui.Button(Strings.Get("eco.quest.claim"), "btn_green", () => claim(row), 210, 84);
+                b.style.marginTop = 4;
+                right.Add(b);
+            }
+            row.Add(right);
+            return row;
+        }
+
+        void QuestPaid(VisualElement from, string item, int amount, Action refill)
+        {
+            Play(completeClip);
+            holdHud = true;
+            VisualElement target = item == "diamonds" ? gemPill : coinPill;
+            FlyIcons(ItemIcon(item), from, target, Mathf.Clamp(amount / 20, 3, 8), () =>
+            {
+                holdHud = false;
+                RefreshWallet(false);
+                RefreshQuestBadge();
+            });
+            refill();
         }
 
         // ---------------- daily login calendar ----------------

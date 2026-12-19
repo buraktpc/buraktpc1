@@ -1,7 +1,7 @@
 # Kelime Zirvesi: ekonomi, ödül ve mağaza planı
 
-Durum: **1–5. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza, 7 günlük giriş takvimi).
-Sıradaki sistem 6: günlük ve haftalık görevler.
+Durum: **1–6. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza, 7 günlük giriş takvimi, günlük ve haftalık görevler).
+Sıradaki sistem 7: sandıklar.
 
 ## Teknik analiz (mevcut proje)
 
@@ -30,7 +30,7 @@ Sıradaki sistem 6: günlük ve haftalık görevler.
 | ShopManager | `Core/Economy.cs` → `Shop` (elmasla altın, altın/elmasla ipucu) | bitti |
 | IAPManager | Unity IAP (`com.unity.purchasing`) | sistem 8 |
 | DailyRewardManager | `Core/Economy.cs` → `DailyRewardManager` | bitti |
-| DailyQuestManager, WeeklyQuestManager | mevcut günlük görevler + haftalık havuz | sistem 6 |
+| DailyQuestManager, WeeklyQuestManager | `Core/Economy.cs` → `QuestManager` (ikisi bir arada) | bitti |
 | ChestManager | sandıklar envanterde birikiyor (`chest:silver`, `chest:gold`) | sistem 7 (açma ekranı) |
 | CharacterInventory | mevcut `Catalog` + Climber giydirme | sistem 9 |
 | AchievementManager, EventManager | mevcut başarımlar + tarih bazlı etkinlik JSON'u | sistem 10 |
@@ -108,21 +108,33 @@ Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oyna
      Tam koruma için sunucu saati gerekir (UGS ya da kendi sunucu).
    - 7. günün altın sandığı envantere girer; açma ekranı sistem 7'de.
 
+6. **Günlük ve haftalık görevler:**
+   - Çarkın sol üstündeki parşömen düğmesi görev penceresini açar. Rozet, alınmayı bekleyen ödül sayısını gösterir.
+   - Her gün 3, her hafta (ISO hafta, pazartesi) 3 görev. Türleri birbirinden farklı. Aynı gün herkese aynı görevler düşer.
+   - Türler: kelime bul, bölüm bitir, üç yıldız, bonus kelime, ipucusuz bölüm, ipucu kullan.
+   - İlerleme kendiliğinden işler (bölüm bitişi, bonus kelime, ipucu). Ödül elle alınır ve HUD'a uçar.
+   - Günlük görevler altın verir. Üçü birden bitince ayrıca **3 elmas**. Haftalık görevler çoğunlukla **elmas** (10–25) verir.
+     Böylece elmas para harcamadan da kazanılır.
+   - Her ödül görev ve dönem başına bir kez ödenir (`quest:d:<tarih>:<n>`, `quest:w:<hafta>:<n>`).
+     Saat geri alınınca görevler geri dönmez.
+   - Havuzlar ve ödüller `economy.json` içinde (`dailyQuests`, `weeklyQuests`, `dailyAllAmount`).
+
 **Test:**
-- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 53/53 geçti.
+- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 66/66 geçti.
   - Çift ödül yok, eksi bakiye yok, ücretsiz ipucu önce kullanılıyor.
   - Kilometre taşları doğru veriliyor.
   - Kayıt yeniden açılınca bakiye, ipucu, anahtar ve işlem kaydı korunuyor; bozuk kayıt yedekten dönüyor.
   - Büyüteç 3 basamakta birer harf açıyor; çekiç aynı basamağı iki kez çözmüyor; pusula çarktaki harfi buluyor.
   - Mağaza: yetmeyen bakiyede hiçbir şey değişmiyor, ödeme ve ürün birlikte kaydediliyor.
+  - Görevler: bitmeyen görev alınamıyor, alınan görev ikinci kez ödenmiyor, gün ve hafta değişince yenileniyor, saat geri alınınca geri dönmüyor.
   - Takvim: aynı gün ikinci ödül yok, 7 günün ödülleri sırayla geliyor, 7. günden sonra başa dönüyor, saat geri alınınca kilitleniyor.
 - Play modunda bölüm 1 bitti, 40 altın uçarak eklendi. 3 ampul kullanıldı, 4.'sü 25 altınla satın alındı.
 - Play modunda büyüteç ve pusula ücretsiz haktan, çekiç 90 altınla kullanıldı; mağaza açıldı.
 - Play modunda takvim kendiliğinden açıldı, 1. günün 150 altını toplandı.
+- Play modunda biten bir günlük görevin 20 altını alındı, haftalık sekmesi elmas ödüllerini gösterdi.
 
 ## Sıradaki sistemler ve gerekenler
 
-6. **Günlük ve haftalık görevler:** otomatik ilerleme, Wallet ile ödül.
 7. **Sandıklar:** bronz, gümüş ve altın sandık açma animasyonu. Olasılıklar ekranda açıkça gösterilecek.
    Sandıklar parayla satılırsa mağaza kurallarına uyulacak.
 8. **Gerçek satın alma:**

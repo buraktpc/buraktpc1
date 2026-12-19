@@ -6,7 +6,7 @@ using System.Globalization;
 namespace KelimeZirvesi.Core
 {
     [Serializable]
-    public class QuestState { public string kind; public int target, reward, progress; public bool claimed; }
+    public class QuestState { public string kind; public int target, reward, progress; public bool claimed; public string item = "coins"; }
 
     [Serializable]
     public class Stats

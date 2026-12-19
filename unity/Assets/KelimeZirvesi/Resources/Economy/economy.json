@@ -90,5 +90,95 @@
     }
   ],
   "loginResetOnMiss": false,
-  "clockToleranceMinutes": 10
+  "clockToleranceMinutes": 10,
+  "dailyQuests": [
+    {
+      "kind": "words",
+      "target": 15,
+      "item": "coins",
+      "amount": 40
+    },
+    {
+      "kind": "words",
+      "target": 30,
+      "item": "coins",
+      "amount": 80
+    },
+    {
+      "kind": "levels",
+      "target": 3,
+      "item": "coins",
+      "amount": 60
+    },
+    {
+      "kind": "levels",
+      "target": 5,
+      "item": "coins",
+      "amount": 100
+    },
+    {
+      "kind": "stars3",
+      "target": 2,
+      "item": "coins",
+      "amount": 70
+    },
+    {
+      "kind": "bonus",
+      "target": 3,
+      "item": "coins",
+      "amount": 50
+    },
+    {
+      "kind": "nohint",
+      "target": 2,
+      "item": "coins",
+      "amount": 60
+    },
+    {
+      "kind": "hints",
+      "target": 1,
+      "item": "coins",
+      "amount": 20
+    }
+  ],
+  "weeklyQuests": [
+    {
+      "kind": "words",
+      "target": 150,
+      "item": "diamonds",
+      "amount": 10
+    },
+    {
+      "kind": "levels",
+      "target": 20,
+      "item": "diamonds",
+      "amount": 15
+    },
+    {
+      "kind": "levels",
+      "target": 35,
+      "item": "diamonds",
+      "amount": 25
+    },
+    {
+      "kind": "stars3",
+      "target": 10,
+      "item": "diamonds",
+      "amount": 15
+    },
+    {
+      "kind": "bonus",
+      "target": 15,
+      "item": "coins",
+      "amount": 300
+    },
+    {
+      "kind": "nohint",
+      "target": 10,
+      "item": "diamonds",
+      "amount": 10
+    }
+  ],
+  "dailyAllItem": "diamonds",
+  "dailyAllAmount": 3
 }

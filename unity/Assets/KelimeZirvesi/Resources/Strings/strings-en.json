@@ -275,6 +275,24 @@
       "clockBack": "The device clock seems to have been turned back. The reward opens once the clock is right again.",
       "note": "One square opens each day. After day 7 the calendar starts again.",
       "chestSoon": "Opening chests comes in the next update; your chest is kept in your inventory."
+    },
+    "quest": {
+      "title": "Quests",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "claim": "Claim",
+      "done": "Claimed",
+      "dailyReset": "Daily quests renew every day.",
+      "weeklyReset": "Weekly quests renew every Monday.",
+      "allDaily": "All three daily quests",
+      "kind": {
+        "words": "Find {n} words",
+        "levels": "Finish {n} levels",
+        "stars3": "Finish {n} levels with three stars",
+        "bonus": "Find {n} bonus words",
+        "nohint": "Finish {n} levels without hints",
+        "hints": "Use {n} hint"
+      }
     }
   }
 }

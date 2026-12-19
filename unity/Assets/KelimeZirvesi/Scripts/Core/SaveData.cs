@@ -29,6 +29,9 @@ namespace KelimeZirvesi.Core
         public string dailyDate = Progression.TodayKey();
         public List<QuestState> quests = Progression.QuestsFor(Progression.TodayKey());
         public LoginState login = new LoginState();
+        /// Economy quests (QuestManager): the day/week they belong to and their state.
+        public string questDay = "", questWeek = "";
+        public List<QuestState> dayQuests = new List<QuestState>(), weekQuests = new List<QuestState>();
         public Stats stats = new Stats();
         public List<string> achievements = new List<string>();
         public Dictionary<Lang, List<string>> collection = TextUtil.Langs.ToDictionary(l => l, l => new List<string>());
@@ -43,6 +46,9 @@ namespace KelimeZirvesi.Core
         public List<LedgerEntry> ledger = new List<LedgerEntry>();
 
         // ---------------------------------------------------------- JSON
+        static List<object> QuestList(List<QuestState> qs) => qs.Select(q => (object)new Dictionary<string, object> {
+            ["kind"] = q.kind, ["target"] = q.target, ["reward"] = q.reward, ["progress"] = q.progress, ["claimed"] = q.claimed, ["item"] = q.item }).ToList();
+
         public string ToJson()
         {
             var d = new Dictionary<string, object> {
@@ -53,6 +59,7 @@ namespace KelimeZirvesi.Core
                 ["settings"] = new Dictionary<string, object> { ["music"] = settings.music, ["sfx"] = settings.sfx, ["vibration"] = settings.vibration, ["quality"] = settings.quality },
                 ["daily"] = new Dictionary<string, object> { ["date"] = dailyDate, ["quests"] = quests.Select(q => (object)new Dictionary<string, object> {
                     ["kind"] = q.kind, ["target"] = q.target, ["reward"] = q.reward, ["progress"] = q.progress, ["claimed"] = q.claimed }).ToList() },
+                ["quests2"] = new Dictionary<string, object> { ["day"] = questDay, ["week"] = questWeek, ["daily"] = QuestList(dayQuests), ["weekly"] = QuestList(weekQuests) },
                 ["login"] = new Dictionary<string, object> { ["last"] = login.last, ["streak"] = login.streak, ["claimedDate"] = login.claimedDate, ["day"] = login.day, ["lastSeen"] = login.lastSeen },
                 ["stats"] = new Dictionary<string, object> {
                     ["wordsFound"] = stats.wordsFound, ["levelsCompleted"] = stats.levelsCompleted, ["bonusWords"] = stats.bonusWords, ["hintsUsed"] = stats.hintsUsed,
@@ -102,6 +109,17 @@ namespace KelimeZirvesi.Core
                 s.dailyDate = get(daily, "date", s.dailyDate);
                 s.quests = ql.OfType<Dictionary<string, object>>().Select(q => new QuestState {
                     kind = get(q, "kind", "words"), target = get(q, "target", 1), reward = get(q, "reward", 0), progress = get(q, "progress", 0), claimed = get(q, "claimed", false) }).ToList();
+            }
+            var q2 = obj(r, "quests2");
+            if (q2 != null)
+            {
+                s.questDay = get(q2, "day", ""); s.questWeek = get(q2, "week", "");
+                List<QuestState> ReadQuests(string k) => q2.TryGetValue(k, out var v) && v is List<object> l
+                    ? l.OfType<Dictionary<string, object>>().Select(q => new QuestState {
+                        kind = get(q, "kind", "words"), target = Math.Max(1, get(q, "target", 1)), reward = Math.Max(0, get(q, "reward", 0)),
+                        progress = Math.Max(0, get(q, "progress", 0)), claimed = get(q, "claimed", false), item = get(q, "item", "coins") }).ToList()
+                    : new List<QuestState>();
+                s.dayQuests = ReadQuests("daily"); s.weekQuests = ReadQuests("weekly");
             }
             var lg = obj(r, "login");
             s.login = new LoginState { last = get(lg, "last", ""), streak = get(lg, "streak", 0), claimedDate = get(lg, "claimedDate", ""),

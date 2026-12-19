@@ -17,6 +17,9 @@ namespace KelimeZirvesi.Core
 
     public class HintPrice { public int coins, diamonds; }
 
+    /// A quest template: reach `target` of `kind` to earn `amount` of `item`.
+    public class QuestDef { public string kind, item = "coins"; public int target, amount; }
+
     /// A shop offer paid with in-game currency (never real money: that needs a store purchase).
     public class CoinPack { public string id; public int coins, diamonds; }
 
@@ -63,6 +66,30 @@ namespace KelimeZirvesi.Core
         /// How far back the clock may move (time zones, sync) before it counts as turned back.
         public int clockToleranceMinutes = 10;
 
+        /// Daily and weekly quest pools; three quests of different kinds are drawn from each.
+        public List<QuestDef> dailyQuests = new List<QuestDef>
+        {
+            new QuestDef { kind = "words", target = 15, amount = 40 },
+            new QuestDef { kind = "words", target = 30, amount = 80 },
+            new QuestDef { kind = "levels", target = 3, amount = 60 },
+            new QuestDef { kind = "levels", target = 5, amount = 100 },
+            new QuestDef { kind = "stars3", target = 2, amount = 70 },
+            new QuestDef { kind = "bonus", target = 3, amount = 50 },
+            new QuestDef { kind = "nohint", target = 2, amount = 60 },
+            new QuestDef { kind = "hints", target = 1, amount = 20 },
+        };
+        public List<QuestDef> weeklyQuests = new List<QuestDef>
+        {
+            new QuestDef { kind = "words", target = 150, item = "diamonds", amount = 10 },
+            new QuestDef { kind = "levels", target = 20, item = "diamonds", amount = 15 },
+            new QuestDef { kind = "levels", target = 35, item = "diamonds", amount = 25 },
+            new QuestDef { kind = "stars3", target = 10, item = "diamonds", amount = 15 },
+            new QuestDef { kind = "bonus", target = 15, item = "coins", amount = 300 },
+            new QuestDef { kind = "nohint", target = 10, item = "diamonds", amount = 10 },
+        };
+        /// Extra reward for finishing all three daily quests.
+        public string dailyAllItem = "diamonds"; public int dailyAllAmount = 3;
+
         /// How many rungs the magnifier opens a letter on.
         public int magnifierRungs = 3;
 
@@ -100,6 +127,29 @@ namespace KelimeZirvesi.Core
                         };
             c.magnifierRungs = I("magnifierRungs", c.magnifierRungs);
             c.clockToleranceMinutes = I("clockToleranceMinutes", c.clockToleranceMinutes);
+            c.dailyAllAmount = I("dailyAllAmount", c.dailyAllAmount);
+            if (r.TryGetValue("dailyAllItem", out var dai) && dai is string dais) c.dailyAllItem = dais;
+            List<QuestDef> Quests(string k, List<QuestDef> d)
+            {
+                if (!r.TryGetValue(k, out var v) || !(v is List<object> l)) return d;
+                var list = new List<QuestDef>();
+                foreach (var o in l)
+                    if (o is Dictionary<string, object> q)
+                        try
+                        {
+                            list.Add(new QuestDef
+                            {
+                                kind = q["kind"] as string,
+                                target = Convert.ToInt32(q["target"], CultureInfo.InvariantCulture),
+                                item = q.TryGetValue("item", out var it) ? it as string ?? "coins" : "coins",
+                                amount = Convert.ToInt32(q["amount"], CultureInfo.InvariantCulture),
+                            });
+                        }
+                        catch { }
+                return list.Count >= 3 && list.All(x => x.kind != null && x.target > 0 && x.amount > 0) && list.Select(x => x.kind).Distinct().Count() >= 3 ? list : d;
+            }
+            c.dailyQuests = Quests("dailyQuests", c.dailyQuests);
+            c.weeklyQuests = Quests("weeklyQuests", c.weeklyQuests);
             if (r.TryGetValue("loginResetOnMiss", out var rm) && rm is bool rb) c.loginResetOnMiss = rb;
             if (r.TryGetValue("loginDays", out var ld) && ld is List<object> days && days.Count == 7)
             {
@@ -291,6 +341,121 @@ namespace KelimeZirvesi.Core
         }
     }
 
+    /// QuestManager (daily + weekly): three quests of different kinds per day and per ISO week,
+    /// drawn deterministically from the config pools. Progress comes from RewardManager.Progress.
+    /// Rewards are claimed by hand and paid once per quest and period through the wallet
+    /// ("quest:d:<date>:<i>", "quest:w:<week>:<i>", "quest:dall:<date>"). A clock turned back
+    /// does not roll the quests back: a period is only replaced by a later one.
+    public class QuestManager
+    {
+        readonly SaveStore store;
+        readonly Wallet wallet;
+        readonly EconomyConfig config;
+        public Func<DateTimeOffset> Now = () => DateTimeOffset.Now;
+        public event Action Changed;
+
+        public QuestManager(SaveStore store, Wallet wallet, EconomyConfig config, RewardManager rewards)
+        {
+            this.store = store; this.wallet = wallet; this.config = config;
+            if (rewards != null) rewards.Progress += Report;
+        }
+
+        public static string DayKey(DateTimeOffset t) => t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        public static string WeekKey(DateTimeOffset t)
+        {
+            var d = t.Date;
+            int week = ISOWeek.GetWeekOfYear(d), year = ISOWeek.GetYear(d);
+            return year.ToString(CultureInfo.InvariantCulture) + "-W" + week.ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        public IReadOnlyList<QuestState> Daily { get { Roll(); return store.Data.dayQuests; } }
+        public IReadOnlyList<QuestState> Weekly { get { Roll(); return store.Data.weekQuests; } }
+        public string Day { get { Roll(); return store.Data.questDay; } }
+        public string Week { get { Roll(); return store.Data.questWeek; } }
+
+        /// Picks three quests of different kinds from `pool`, the same for everyone on the same period.
+        public static List<QuestState> Pick(List<QuestDef> pool, string seed)
+        {
+            uint h = 2166136261;
+            foreach (char c in seed) h = unchecked((h ^ c) * 16777619);
+            var picked = new List<QuestState>();
+            var kinds = new HashSet<string>();
+            for (int i = 0; picked.Count < 3 && i < 200; i++)
+            {
+                h = unchecked(h * 1103515245u + 12345u);
+                var q = pool[(int)((h >> 8) % (uint)pool.Count)];
+                if (!kinds.Add(q.kind)) continue;
+                picked.Add(new QuestState { kind = q.kind, target = q.target, reward = q.amount, item = q.item });
+            }
+            return picked;
+        }
+
+        /// Starts new quests when a later day or week has begun.
+        public void Roll()
+        {
+            var now = Now();
+            string day = DayKey(now), week = WeekKey(now);
+            var d = store.Data;
+            bool newDay = string.IsNullOrEmpty(d.questDay) || string.CompareOrdinal(day, d.questDay) > 0 || d.dayQuests.Count == 0;
+            bool newWeek = string.IsNullOrEmpty(d.questWeek) || string.CompareOrdinal(week, d.questWeek) > 0 || d.weekQuests.Count == 0;
+            if (!newDay && !newWeek) return;
+            store.Update(x =>
+            {
+                if (newDay) { x.questDay = day; x.dayQuests = Pick(config.dailyQuests, "d" + day); }
+                if (newWeek) { x.questWeek = week; x.weekQuests = Pick(config.weeklyQuests, "w" + week); }
+            });
+            Changed?.Invoke();
+        }
+
+        public void Report(string kind, int amount)
+        {
+            if (amount <= 0) return;
+            Roll();
+            bool any = false;
+            store.Update(x =>
+            {
+                foreach (var q in x.dayQuests.Concat(x.weekQuests))
+                    if (q.kind == kind && !q.claimed && q.progress < q.target) { q.progress = Math.Min(q.target, q.progress + amount); any = true; }
+            });
+            if (any) Changed?.Invoke();
+        }
+
+        public static bool Done(QuestState q) => q.progress >= q.target;
+        public bool AllDailyDone => Daily.Count > 0 && Daily.All(Done);
+        public bool AllDailyClaimed => wallet.Granted("quest:dall:" + Day);
+        public int Claimable => Daily.Count(q => Done(q) && !q.claimed) + Weekly.Count(q => Done(q) && !q.claimed) + (AllDailyDone && !AllDailyClaimed ? 1 : 0);
+
+        /// Pays a finished quest once. `weekly` picks the list, `index` the quest.
+        public bool Claim(bool weekly, int index)
+        {
+            Roll();
+            var list = weekly ? store.Data.weekQuests : store.Data.dayQuests;
+            if (index < 0 || index >= list.Count) return false;
+            var q = list[index];
+            if (!Done(q) || q.claimed) return false;
+            string key = (weekly ? "quest:w:" + store.Data.questWeek : "quest:d:" + store.Data.questDay) + ":" + index;
+            if (!wallet.Grant(key, weekly ? "quest:weekly" : "quest:daily", (q.item, q.reward))) { store.Update(x => q.claimed = true); return false; }
+            store.Update(x =>
+            {
+                q.claimed = true;
+                if (q.item == "coins") x.stats.coinsEarned += q.reward;
+                if (q.item == "diamonds") x.stats.diamondsEarned += q.reward;
+            });
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// The bonus for finishing all three daily quests.
+        public bool ClaimAllDaily()
+        {
+            if (!AllDailyDone || AllDailyClaimed) return false;
+            if (!wallet.Grant("quest:dall:" + Day, "quest:dailyAll", (config.dailyAllItem, config.dailyAllAmount))) return false;
+            store.Update(x => { if (config.dailyAllItem == "diamonds") x.stats.diamondsEarned += config.dailyAllAmount; });
+            Changed?.Invoke();
+            return true;
+        }
+    }
+
     public enum LoginStatus { Available, Claimed, ClockBack }
 
     /// DailyRewardManager: the 7-day login calendar. One claim per local calendar day, paid once
@@ -396,6 +561,9 @@ namespace KelimeZirvesi.Core
         public readonly EconomyConfig Config;
         public RewardManager(SaveStore store, Wallet wallet, EconomyConfig config) { this.store = store; this.wallet = wallet; Config = config; }
 
+        /// Quest progress: (kind, amount) – "levels", "words", "stars3", "nohint", "bonus", "hints".
+        public event Action<string, int> Progress;
+
         /// Works out a level's reward without paying it (the reward screen shows this list).
         public LevelReward Preview(Lang lang, int id, int stars, int hintsUsed)
         {
@@ -442,6 +610,10 @@ namespace KelimeZirvesi.Core
                 d.stats.coinsEarned += r.Total("coins");
                 d.stats.diamondsEarned += r.Total("diamonds");
             });
+            Progress?.Invoke("levels", 1);
+            Progress?.Invoke("words", wordsFound);
+            if (stars == 3) Progress?.Invoke("stars3", 1);
+            if (hintsUsed == 0) Progress?.Invoke("nohint", 1);
             return r;
         }
 
@@ -451,9 +623,10 @@ namespace KelimeZirvesi.Core
             int n = Config.bonusWordCoins;
             if (!wallet.Grant($"bonus:{lang}:{levelId}:{word}", "bonusWord", ("coins", n))) return 0;
             store.Update(d => { d.stats.bonusWords++; d.stats.coinsEarned += n; if (!d.collection[lang].Contains(word)) d.collection[lang].Add(word); });
+            Progress?.Invoke("bonus", 1);
             return n;
         }
 
-        public void HintUsed() => store.Update(d => d.stats.hintsUsed++);
+        public void HintUsed() { store.Update(d => d.stats.hintsUsed++); Progress?.Invoke("hints", 1); }
     }
 }

@@ -174,6 +174,42 @@ namespace KelimeZirvesi.EditorTools
                 Check(s2.Data.login.day == s.Data.login.day && s2.Data.login.lastSeen == s.Data.login.lastSeen && s2.Data.login.claimedDate == s.Data.login.claimedDate, "calendar state survives save and load");
             }
 
+            // 7. daily and weekly quests
+            {
+                var s = new SaveStore(new MemoryStorage());
+                var w = new Wallet(s); var r = new RewardManager(s, w, cfg);
+                var qm = new QuestManager(s, w, cfg, r);
+                var t = new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.FromHours(3));   // a Tuesday
+                qm.Now = () => t;
+                var day1 = qm.Daily.Select(q => q.kind).ToList();
+                Check(qm.Daily.Count == 3 && day1.Distinct().Count() == 3 && qm.Weekly.Count == 3 && qm.Weekly.Select(q => q.kind).Distinct().Count() == 3, "three daily and three weekly quests of different kinds");
+                Check(QuestManager.Pick(cfg.dailyQuests, "d2026-03-10").Select(q => q.kind).SequenceEqual(day1), "the same day always gives the same quests");
+                Check(!qm.Claim(false, 0) && qm.Claimable == 0, "unfinished quest cannot be claimed");
+                foreach (var k in new[] { "words", "levels", "stars3", "bonus", "nohint", "hints" }) qm.Report(k, 500);
+                Check(qm.Daily.All(QuestManager.Done) && qm.Weekly.All(QuestManager.Done), "progress fills the matching quests");
+                int c0 = w.Coins, g0 = w.Diamonds, paid = 0;
+                for (int i = 0; i < 3; i++) if (qm.Claim(false, i)) paid += qm.Daily[i].reward;
+                Check(paid > 0 && w.Coins == c0 + paid, "daily quests pay gold");
+                Check(!qm.Claim(false, 0) && w.Coins == c0 + paid, "a claimed quest never pays twice");
+                Check(qm.ClaimAllDaily() && w.Diamonds == g0 + cfg.dailyAllAmount && !qm.ClaimAllDaily(), "all three daily quests: 3 diamonds, once");
+                int g1 = w.Diamonds, c1 = w.Coins;
+                for (int i = 0; i < 3; i++) qm.Claim(true, i);
+                Check(w.Diamonds > g1 || w.Coins > c1, "weekly quests pay diamonds (or gold)");
+                t = t.AddDays(1);
+                Check(qm.Day == "2026-03-11" && qm.Daily.All(q => q.progress == 0 && !q.claimed) && qm.Weekly.All(q => q.claimed), "next day: new daily quests, the week goes on");
+                t = t.AddDays(-1);
+                Check(qm.Day == "2026-03-11", "clock turned back: quests do not roll back");
+                t = t.AddDays(7);
+                Check(qm.Weekly.All(q => q.progress == 0 && !q.claimed), "next week: new weekly quests");
+                // LevelComplete and bonus words report progress
+                int before = qm.Daily.Where(q => q.kind == "levels").Sum(q => q.progress);
+                r.LevelComplete(Lang.tr, 1, 3, 0, 3, "q1");
+                int after = qm.Daily.Where(q => q.kind == "levels").Sum(q => q.progress);
+                Check(qm.Daily.All(q => q.kind != "levels") || after == before + 1, "a finished level counts for level quests");
+                var s2 = new SaveStore(new MemoryStorage()); s2.ImportCode(s.ExportCode());
+                Check(s2.Data.questDay == s.Data.questDay && s2.Data.dayQuests.Count == 3 && s2.Data.weekQuests[0].item == s.Data.weekQuests[0].item, "quests survive save and load");
+            }
+
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";
             if (fails.Count == 0) Debug.Log(msg); else Debug.LogError(msg);
             return msg;

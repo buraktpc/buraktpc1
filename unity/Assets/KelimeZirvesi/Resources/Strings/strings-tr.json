@@ -275,6 +275,24 @@
       "clockBack": "Cihaz saati geri alınmış görünüyor. Ödül, saat düzelince açılır.",
       "note": "Her gün bir kare açılır. 7. günden sonra takvim başa döner.",
       "chestSoon": "Sandık açma bir sonraki güncellemede geliyor; sandığın envanterinde saklanır."
+    },
+    "quest": {
+      "title": "Görevler",
+      "daily": "Günlük",
+      "weekly": "Haftalık",
+      "claim": "Al",
+      "done": "Alındı",
+      "dailyReset": "Günlük görevler her gün yenilenir.",
+      "weeklyReset": "Haftalık görevler her pazartesi yenilenir.",
+      "allDaily": "Üç günlük görevin hepsi",
+      "kind": {
+        "words": "{n} kelime bul",
+        "levels": "{n} bölüm bitir",
+        "stars3": "{n} bölümü üç yıldızla bitir",
+        "bonus": "{n} bonus kelime bul",
+        "nohint": "{n} bölümü ipucusuz bitir",
+        "hints": "{n} ipucu kullan"
+      }
     }
   }
 }

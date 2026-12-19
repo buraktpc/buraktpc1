@@ -72,6 +72,7 @@ namespace KelimeZirvesi.Game
         public HintInventory Hints { get; private set; }
         public Shop Shop { get; private set; }
         public DailyRewardManager Daily { get; private set; }
+        public QuestManager Quests { get; private set; }
         public RewardManager Rewards { get; private set; }
         public EconomyConfig Config { get; private set; }
 
@@ -86,6 +87,8 @@ namespace KelimeZirvesi.Game
             Shop = new Shop(Wallet, Config);
             Daily = new DailyRewardManager(Store, Wallet, Config);
             Daily.Touch();
+            Quests = new QuestManager(Store, Wallet, Config, Rewards);
+            Quests.Roll();
             Rewards = new RewardManager(Store, Wallet, Config);
             Store.Changed += () => { if (flushAt < 0) flushAt = Time.unscaledTime + 0.5f; };
         }
