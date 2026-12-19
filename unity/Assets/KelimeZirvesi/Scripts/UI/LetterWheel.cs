@@ -65,6 +65,13 @@ namespace KelimeZirvesi.UI
         }
 
         /// Icon shown in the centre button while letters are being tapped in.
+        /// Cosmetic wheel theme: tints the disc and the centre button (white = the original look).
+        public void SetTheme(Color disc, Color centreTint)
+        {
+            this.disc.style.unityBackgroundImageTintColor = disc;
+            centre.style.unityBackgroundImageTintColor = centreTint;
+        }
+
         public Texture2D SubmitIcon { set => centreIcon.style.backgroundImage = new StyleBackground(value); }
 
         public void SetLetters(string[] letters, Lang lang)

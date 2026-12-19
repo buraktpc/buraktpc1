@@ -74,6 +74,7 @@ namespace KelimeZirvesi.Game
         public DailyRewardManager Daily { get; private set; }
         public QuestManager Quests { get; private set; }
         public ChestManager Chests { get; private set; }
+        public CosmeticShop Cosmetics { get; private set; }
         public RewardManager Rewards { get; private set; }
         public EconomyConfig Config { get; private set; }
 
@@ -91,6 +92,7 @@ namespace KelimeZirvesi.Game
             Quests = new QuestManager(Store, Wallet, Config, Rewards);
             Quests.Roll();
             Chests = new ChestManager(Store, Wallet, Config);
+            Cosmetics = new CosmeticShop(Store, Wallet, Config);
             Rewards = new RewardManager(Store, Wallet, Config);
             Store.Changed += () => { if (flushAt < 0) flushAt = Time.unscaledTime + 0.5f; };
         }

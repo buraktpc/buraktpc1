@@ -307,5 +307,119 @@
         }
       ]
     }
-  }
+  },
+  "cosmetics": [
+    {
+      "id": "cos_outfit_ranger",
+      "cat": "outfit",
+      "coins": 0,
+      "diamonds": 0,
+      "color": "#ffffff",
+      "color2": "#d11f21"
+    },
+    {
+      "id": "cos_outfit_forest",
+      "cat": "outfit",
+      "coins": 600,
+      "diamonds": 0,
+      "color": "#9fe08a",
+      "color2": "#f2c230"
+    },
+    {
+      "id": "cos_outfit_ocean",
+      "cat": "outfit",
+      "coins": 900,
+      "diamonds": 0,
+      "color": "#8cc4ff",
+      "color2": "#f2f6ff"
+    },
+    {
+      "id": "cos_outfit_royal",
+      "cat": "outfit",
+      "coins": 0,
+      "diamonds": 25,
+      "color": "#c79bff",
+      "color2": "#ffcf33"
+    },
+    {
+      "id": "cos_outfit_ember",
+      "cat": "outfit",
+      "coins": 0,
+      "diamonds": 40,
+      "color": "#ff9a7a",
+      "color2": "#2b2b38"
+    },
+    {
+      "id": "cos_pack_classic",
+      "cat": "backpack",
+      "coins": 0,
+      "diamonds": 0,
+      "color": "#ffffff",
+      "color2": "#ffffff"
+    },
+    {
+      "id": "cos_pack_alpine",
+      "cat": "backpack",
+      "coins": 400,
+      "diamonds": 0,
+      "color": "#5b8fe0",
+      "color2": "#e8e8e8"
+    },
+    {
+      "id": "cos_pack_moss",
+      "cat": "backpack",
+      "coins": 500,
+      "diamonds": 0,
+      "color": "#7fa04a",
+      "color2": "#c8b27a"
+    },
+    {
+      "id": "cos_pack_golden",
+      "cat": "backpack",
+      "coins": 0,
+      "diamonds": 30,
+      "color": "#ffd34a",
+      "color2": "#a87b12"
+    },
+    {
+      "id": "cos_wheel_classic",
+      "cat": "wheel",
+      "coins": 0,
+      "diamonds": 0,
+      "color": "#ffffff",
+      "color2": "#ffffff"
+    },
+    {
+      "id": "cos_wheel_ice",
+      "cat": "wheel",
+      "coins": 500,
+      "diamonds": 0,
+      "color": "#bfe9ff",
+      "color2": "#4aa3d8"
+    },
+    {
+      "id": "cos_wheel_emerald",
+      "cat": "wheel",
+      "coins": 700,
+      "diamonds": 0,
+      "color": "#9ef0bf",
+      "color2": "#1f8f56"
+    },
+    {
+      "id": "cos_wheel_ruby",
+      "cat": "wheel",
+      "coins": 0,
+      "diamonds": 20,
+      "color": "#ffaaaa",
+      "color2": "#c0283c"
+    },
+    {
+      "id": "cos_wheel_night",
+      "cat": "wheel",
+      "coins": 0,
+      "diamonds": 35,
+      "color": "#a9b4ff",
+      "color2": "#3b3f8f"
+    }
+  ]
 }

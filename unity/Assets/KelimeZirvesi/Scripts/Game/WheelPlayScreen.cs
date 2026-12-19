@@ -75,6 +75,7 @@ namespace KelimeZirvesi.Game
             eco = EconomyService.Instance;
             eco.Wallet.Changed += OnWalletChanged;
             eco.Quests.Changed += RefreshQuestBadge;
+            eco.Cosmetics.Changed += OnCosmeticChanged;
             if (stage != null)
             {
                 stage.ClimbStep += () => { if (climbClips != null && climbClips.Length > 0) Play(climbClips[rng.Next(climbClips.Length)], 0.45f); };
@@ -90,7 +91,7 @@ namespace KelimeZirvesi.Game
             if (eco.Daily.Status() == LoginStatus.Available) StartCoroutine(ShowDailySoon());
         }
 
-        void OnDestroy() { if (eco != null) { eco.Wallet.Changed -= OnWalletChanged; eco.Quests.Changed -= RefreshQuestBadge; } }
+        void OnDestroy() { if (eco != null) { eco.Wallet.Changed -= OnWalletChanged; eco.Quests.Changed -= RefreshQuestBadge; eco.Cosmetics.Changed -= OnCosmeticChanged; } }
 
         void Update()
         {
@@ -329,6 +330,7 @@ namespace KelimeZirvesi.Game
             RefreshWallet(false);
             RefreshHud();
             RefreshQuestBadge();
+            ApplyCosmetics();
         }
 
         void BuildLadder()
@@ -838,6 +840,138 @@ namespace KelimeZirvesi.Game
             refill();
         }
 
+        // ---------------- cosmetics ----------------
+
+        static Color Hex(string hex, Color fallback) => hex != null && ColorUtility.TryParseHtmlString(hex, out var c) ? c : fallback;
+
+        void OnCosmeticChanged(Category cat) => ApplyCosmetics();
+
+        /// Puts the worn outfit, backpack and wheel theme on the climber and the wheel.
+        void ApplyCosmetics()
+        {
+            if (eco == null) return;
+            var outfit = eco.Cosmetics.Worn(Category.outfit);
+            var pack = eco.Cosmetics.Worn(Category.backpack);
+            var wheelTheme = eco.Cosmetics.Worn(Category.wheel);
+            if (stage != null && stage.climber != null && outfit != null && pack != null)
+            {
+                Color pc = Hex(pack.color, Color.white);
+                Color oc = Hex(outfit.color, Color.white);
+                stage.climber.ApplyLook(oc, Hex(outfit.color2, Color.white), pc,
+                    pc == Color.white ? Color.white : Hex(pack.color2, pc * 0.7f));
+            }
+            if (wheel != null && wheelTheme != null)
+            {
+                Color c2 = Hex(wheelTheme.color2, Color.white);
+                wheel.SetTheme(Hex(wheelTheme.color, Color.white), c2 == Color.white ? Color.white : Color.Lerp(Color.white, c2, 0.55f));
+            }
+        }
+
+        /// Outfits, backpacks and wheel themes: try on, buy with gold or diamonds, wear.
+        void ShowCosmetics(Category cat)
+        {
+            CloseHintTray();
+            wheel.ClearSelection();
+            overlay.Clear();
+            var card = Card(Strings.Get("eco.cos.title"), 980);
+            var body = card[0];
+            body.style.paddingLeft = body.style.paddingRight = 30;
+            var tabs = new VisualElement();
+            tabs.style.flexDirection = FlexDirection.Row;
+            tabs.style.marginBottom = 8;
+            foreach (var c in CosmeticShop.Categories)
+            {
+                var tc = c;
+                var tab = Ui.Button(Strings.Get("eco.cos.cat." + tc), tc == cat ? "btn_orange" : "btn_blue", () => ShowCosmetics(tc), 270, 96);
+                tab.style.marginLeft = tab.style.marginRight = 6;
+                if (tc != cat) tab.style.opacity = 0.75f;
+                tabs.Add(tab);
+            }
+            body.Add(tabs);
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.maxHeight = 1000;
+            scroll.style.width = Length.Percent(100);
+            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            body.Add(scroll);
+            var worn = eco.Cosmetics.Worn(cat);
+            foreach (var item in eco.Cosmetics.In(cat))
+            {
+                var it = item;
+                var row = new VisualElement();
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.Center;
+                row.style.height = 132;
+                row.style.borderBottomWidth = 3;
+                row.style.borderBottomColor = new Color(0.85f, 0.72f, 0.55f, 0.6f);
+                row.Add(Swatch(it));
+                var texts = new VisualElement();
+                texts.style.flexGrow = 1; texts.style.flexShrink = 1;
+                texts.style.marginLeft = 18;
+                var name = Ui.Text(Strings.Get("eco.cos.item." + it.id), 42, Ui.Ink);
+                name.style.unityTextAlign = TextAnchor.MiddleLeft;
+                texts.Add(name);
+                row.Add(texts);
+                if (it == worn)
+                    row.Add(Ui.Text(Strings.Get("eco.cos.worn"), 36, new Color(0.15f, 0.55f, 0.2f)));
+                else if (eco.Cosmetics.Owns(it.id))
+                    row.Add(Ui.Button(Strings.Get("eco.cos.wear"), "btn_green", () => { eco.Cosmetics.Equip(it.id); Play(bonusClip, 0.6f); ShowCosmetics(cat); }, 200, 100));
+                else
+                {
+                    var c = it.coins > 0 ? Currency.coins : Currency.diamonds;
+                    int price = it.Price(c);
+                    bool can = (c == Currency.coins ? eco.Wallet.Coins : eco.Wallet.Diamonds) >= price;
+                    var buy = PriceButton(c == Currency.coins ? "coin" : "gem", price, c == Currency.coins ? "btn_green" : "btn_blue", can, c, () =>
+                    {
+                        if (!eco.Cosmetics.Buy(it.id, c)) return;
+                        Toast(Strings.Get("eco.shop.bought"), GoodDark);
+                        Play(completeClip, 0.7f);
+                        RefreshWallet(false);
+                        ShowCosmetics(cat);
+                    }, "", 220, 100);
+                    buy.style.marginTop = 0;
+                    row.Add(buy);
+                }
+                scroll.Add(row);
+            }
+            var note = Ui.Text(Strings.Get("eco.cos.note"), 30, new Color(0.45f, 0.3f, 0.2f));
+            note.style.whiteSpace = WhiteSpace.Normal;
+            note.style.marginTop = 12;
+            body.Add(note);
+            var back = Ui.Button(Strings.Get("back"), "btn_orange", ShowShop, 420, 110);
+            back.style.marginTop = 16;
+            body.Add(back);
+            OpenOverlay(card);
+        }
+
+        /// A round two-colour sample of a cosmetic.
+        static VisualElement Swatch(CosmeticDef it)
+        {
+            Color a = Hex(it.color, Color.white), b = Hex(it.color2, a);
+            if (it.cat == Category.outfit && a == Color.white) a = new Color(0.55f, 0.42f, 0.3f);   // the original brown ranger outfit
+            if (it.cat == Category.backpack && a == Color.white) { a = new Color(0.55f, 0.36f, 0.18f); b = new Color(0.36f, 0.23f, 0.1f); }
+            if (it.cat == Category.wheel && a == Color.white) { a = new Color(1f, 0.93f, 0.8f); b = new Color(0.25f, 0.5f, 0.95f); }
+            var outer = new VisualElement();
+            outer.style.width = outer.style.height = 96;
+            SetRadius(outer, 48);
+            outer.style.backgroundColor = new Color(0.24f, 0.12f, 0.35f);
+            outer.style.alignItems = Align.Center; outer.style.justifyContent = Justify.Center;
+            var main = new VisualElement();
+            main.style.width = main.style.height = 84;
+            SetRadius(main, 42);
+            main.style.backgroundColor = a;
+            main.style.alignItems = Align.Center; main.style.justifyContent = Justify.Center;
+            var dot = new VisualElement();
+            dot.style.width = dot.style.height = 38;
+            SetRadius(dot, 19);
+            dot.style.backgroundColor = b;
+            main.Add(dot);
+            outer.Add(main);
+            return outer;
+        }
+
+        static void SetRadius(VisualElement e, float r) =>
+            e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = r;
+
         // ---------------- chests ----------------
 
         static Color ChestTint(ChestKind k) =>
@@ -1130,6 +1264,10 @@ namespace KelimeZirvesi.Game
             var dailyRow = ShopRow("chest", Strings.Get("eco.shop.daily"), Strings.Get(ready ? "eco.shop.dailyReady" : "eco.shop.dailyDone"));
             dailyRow.Add(Ui.Button(Strings.Get("eco.shop.open"), ready ? "btn_green" : "btn_blue", ShowDaily, 230, 100));
             list.Add(dailyRow);
+
+            var looksRow = ShopRow("outfit", Strings.Get("eco.cos.title"), Strings.Get("eco.cos.sub"));
+            looksRow.Add(Ui.Button(Strings.Get("eco.shop.open"), "btn_blue", () => ShowCosmetics(Category.outfit), 200, 100));
+            list.Add(looksRow);
 
             list.Add(ShopHeading(Strings.Get("eco.chest.title")));
             bool anyChest = false;

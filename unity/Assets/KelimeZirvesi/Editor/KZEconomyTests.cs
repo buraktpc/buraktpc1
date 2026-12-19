@@ -245,6 +245,34 @@ namespace KelimeZirvesi.EditorTools
                 Check(big.Data.ledger.Count(e => e.reason == "chest:bronze" && e.item == "chest:bronze" && e.amount == -1) == 400 || big.Data.ledger.Count <= Wallet.LedgerLimit, "each opening is in the ledger");
             }
 
+            // 9. cosmetics: defaults, buying once, wearing, save round trip
+            {
+                var s = new SaveStore(new MemoryStorage());
+                var w = new Wallet(s); var cs = new CosmeticShop(s, w, cfg);
+                foreach (var cat in CosmeticShop.Categories)
+                    Check(cs.Default(cat) != null && cs.Worn(cat) == cs.Default(cat) && cs.Owns(cs.Default(cat).id), "free default worn for " + cat);
+                s.Update(d => { d.coins = 0; d.diamonds = 0; });   // start from an empty purse
+                var forest = cfg.cosmetics.First(c => c.id == "cos_outfit_forest");
+                Check(!cs.Buy(forest.id, Currency.coins) && !cs.Owns(forest.id), "cannot buy without enough gold");
+                w.Grant(null, "test", ("coins", forest.coins + 100));
+                Check(!cs.Buy(forest.id, Currency.diamonds), "not sold for diamonds: refused");
+                Check(cs.Buy(forest.id, Currency.coins) && w.Coins == 100 && cs.Owns(forest.id) && cs.Worn(Category.outfit) == forest, "bought with gold, paid once and worn");
+                Check(!cs.Buy(forest.id, Currency.coins) && w.Coins == 100, "an owned item is not sold again");
+                Check(cs.Equip(cs.Default(Category.outfit).id) && cs.Worn(Category.outfit).id == "cos_outfit_ranger", "back to the default outfit");
+                Check(!cs.Equip("cos_wheel_night") && cs.Worn(Category.wheel).id == "cos_wheel_classic", "cannot wear an item not owned");
+                w.Grant(null, "test", ("diamonds", 50));
+                Check(cs.Buy("cos_wheel_night", Currency.diamonds) && w.Diamonds == 15 && cs.Worn(Category.wheel).id == "cos_wheel_night", "wheel theme bought with diamonds");
+                var copy = new SaveStore(new MemoryStorage()); copy.ImportCode(s.ExportCode());
+                var cs2 = new CosmeticShop(copy, new Wallet(copy), cfg);
+                Check(cs2.Owns(forest.id) && cs2.Worn(Category.wheel).id == "cos_wheel_night" && cs2.Worn(Category.outfit).id == "cos_outfit_ranger", "cosmetics survive save/load");
+                s.Update(d => d.equipped[Category.backpack] = "pack_golden");   // an old web id
+                Check(cs.Worn(Category.backpack).id == "cos_pack_classic", "unknown worn id falls back to the default");
+                var parsed = EconomyConfig.FromJson("{\"cosmetics\":[{\"id\":\"a\",\"cat\":\"wheel\",\"coins\":10}]}");
+                Check(parsed.cosmetics.Any(c => c.id == "cos_wheel_classic"), "a list without a free default is rejected");
+                var live = EconomyConfig.FromJson(Resources.Load<TextAsset>("Economy/economy").text);
+                Check(live.cosmetics.Count == cfg.cosmetics.Count, "economy.json cosmetics load");
+            }
+
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";
             if (fails.Count == 0) Debug.Log(msg); else Debug.LogError(msg);
             return msg;

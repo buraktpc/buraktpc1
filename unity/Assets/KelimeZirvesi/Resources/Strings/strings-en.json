@@ -309,6 +309,34 @@
       "tap": "Opening the chest…",
       "opened": "Chest opened!",
       "owned": "You have: {n}"
+    },
+    "cos": {
+      "title": "Looks",
+      "sub": "Outfits, backpacks and wheel themes",
+      "worn": "Worn",
+      "wear": "Wear",
+      "note": "Looks are only for show; they do not make the game easier.",
+      "cat": {
+        "outfit": "Outfit",
+        "backpack": "Backpack",
+        "wheel": "Wheel"
+      },
+      "item": {
+        "cos_outfit_ranger": "Ranger",
+        "cos_outfit_forest": "Forest",
+        "cos_outfit_ocean": "Ocean",
+        "cos_outfit_royal": "Royal",
+        "cos_outfit_ember": "Ember",
+        "cos_pack_classic": "Classic pack",
+        "cos_pack_alpine": "Alpine pack",
+        "cos_pack_moss": "Moss pack",
+        "cos_pack_golden": "Golden pack",
+        "cos_wheel_classic": "Classic wheel",
+        "cos_wheel_ice": "Ice",
+        "cos_wheel_emerald": "Emerald",
+        "cos_wheel_ruby": "Ruby",
+        "cos_wheel_night": "Night"
+      }
     }
   }
 }

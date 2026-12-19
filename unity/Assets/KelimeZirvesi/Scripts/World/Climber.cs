@@ -51,6 +51,42 @@ namespace KelimeZirvesi.World
             if (dizzy != null) dizzy.SetActive(false);
         }
 
+        /// Cosmetics: recolours the outfit cloth (body, arms, legs), the scarf and the backpack.
+        /// White means the original look. The cloth is painted on a grey copy of the outfit texture so
+        /// the colour really changes; belts, boots, bracers and the skin keep their own colours.
+        public void ApplyLook(Color outfit, Color scarf, Color pack, Color packTrim)
+        {
+            if (grayCloth == null) grayCloth = Resources.Load<Texture2D>("Tiles/ranger_gray");
+            var mpb = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (dizzy != null && r.transform.IsChildOf(dizzy.transform)) continue;
+                var mat = r.sharedMaterial;
+                if (mat == null || !mat.HasProperty("_BaseColor")) continue;
+                mpb.Clear();
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    string mesh = smr.sharedMesh != null ? smr.sharedMesh.name : "";
+                    bool cloth = mesh.StartsWith("Male_Ranger_") && (mesh.EndsWith("_Body") || mesh.EndsWith("_Arms") || mesh.EndsWith("_Legs"));
+                    if (!cloth) continue;
+                    if (outfit != Color.white && grayCloth != null)
+                    {
+                        mpb.SetTexture("_BaseMap", grayCloth);
+                        mpb.SetColor("_BaseColor", outfit);
+                    }
+                }
+                else
+                {
+                    string m = mat.name;
+                    Color? tint = m.StartsWith("Scarf") ? scarf : m.StartsWith("LeatherDark") ? packTrim : m.StartsWith("Leather") ? pack : (Color?)null;
+                    if (tint == null) continue;
+                    if (tint.Value != Color.white) mpb.SetColor("_BaseColor", tint.Value);
+                }
+                r.SetPropertyBlock(mpb);   // an empty block restores the material's own look
+            }
+        }
+        Texture2D grayCloth;
+
         public void SetPosition(Vector3 p)
         {
             transform.localPosition = p;

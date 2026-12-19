@@ -309,6 +309,34 @@
       "tap": "Sandık açılıyor…",
       "opened": "Sandık açıldı!",
       "owned": "Sende: {n}"
+    },
+    "cos": {
+      "title": "Görünüm",
+      "sub": "Kıyafet, çanta ve çark temaları",
+      "worn": "Giyildi",
+      "wear": "Giy",
+      "note": "Görünümler yalnızca süs; oyunu kolaylaştırmaz.",
+      "cat": {
+        "outfit": "Kıyafet",
+        "backpack": "Çanta",
+        "wheel": "Çark"
+      },
+      "item": {
+        "cos_outfit_ranger": "Gezgin",
+        "cos_outfit_forest": "Orman",
+        "cos_outfit_ocean": "Okyanus",
+        "cos_outfit_royal": "Kraliyet",
+        "cos_outfit_ember": "Kor",
+        "cos_pack_classic": "Klasik çanta",
+        "cos_pack_alpine": "Alp çantası",
+        "cos_pack_moss": "Yosun çanta",
+        "cos_pack_golden": "Altın çanta",
+        "cos_wheel_classic": "Klasik çark",
+        "cos_wheel_ice": "Buz",
+        "cos_wheel_emerald": "Zümrüt",
+        "cos_wheel_ruby": "Yakut",
+        "cos_wheel_night": "Gece"
+      }
     }
   }
 }

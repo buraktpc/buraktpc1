@@ -17,6 +17,17 @@ namespace KelimeZirvesi.Core
 
     public class HintPrice { public int coins, diamonds; }
 
+    /// A cosmetic: an outfit, backpack or wheel theme. Free ones (both prices 0) are owned from the
+    /// start; others cost gold or diamonds (a price of 0 means "not sold for that currency").
+    public class CosmeticDef
+    {
+        public string id; public Category cat;
+        public int coins, diamonds;
+        public string color, color2;   // "#rrggbb": main tint and accent
+        public bool Free => coins <= 0 && diamonds <= 0;
+        public int Price(Currency c) => c == Currency.coins ? coins : diamonds;
+    }
+
     /// One possible chest prize: `weight` decides its chance, the amount is drawn from min..max.
     public class ChestDrop { public string item; public int min, max, weight; }
     /// A chest: fixed prizes always inside, then `rolls` draws from `table`.
@@ -102,6 +113,25 @@ namespace KelimeZirvesi.Core
         };
         /// Extra reward for finishing all three daily quests.
         public string dailyAllItem = "diamonds"; public int dailyAllAmount = 3;
+
+        /// The cosmetics sold in the shop. The first free one of each category is the default.
+        public List<CosmeticDef> cosmetics = new List<CosmeticDef>
+        {
+            new CosmeticDef { id = "cos_outfit_ranger", cat = Category.outfit, color = "#ffffff", color2 = "#d11f21" },
+            new CosmeticDef { id = "cos_outfit_forest", cat = Category.outfit, coins = 600, color = "#9fe08a", color2 = "#f2c230" },
+            new CosmeticDef { id = "cos_outfit_ocean", cat = Category.outfit, coins = 900, color = "#8cc4ff", color2 = "#f2f6ff" },
+            new CosmeticDef { id = "cos_outfit_royal", cat = Category.outfit, diamonds = 25, color = "#c79bff", color2 = "#ffcf33" },
+            new CosmeticDef { id = "cos_outfit_ember", cat = Category.outfit, diamonds = 40, color = "#ff9a7a", color2 = "#2b2b38" },
+            new CosmeticDef { id = "cos_pack_classic", cat = Category.backpack, color = "#ffffff", color2 = "#ffffff" },
+            new CosmeticDef { id = "cos_pack_alpine", cat = Category.backpack, coins = 400, color = "#5b8fe0", color2 = "#e8e8e8" },
+            new CosmeticDef { id = "cos_pack_moss", cat = Category.backpack, coins = 500, color = "#7fa04a", color2 = "#c8b27a" },
+            new CosmeticDef { id = "cos_pack_golden", cat = Category.backpack, diamonds = 30, color = "#ffd34a", color2 = "#a87b12" },
+            new CosmeticDef { id = "cos_wheel_classic", cat = Category.wheel, color = "#ffffff", color2 = "#ffffff" },
+            new CosmeticDef { id = "cos_wheel_ice", cat = Category.wheel, coins = 500, color = "#bfe9ff", color2 = "#4aa3d8" },
+            new CosmeticDef { id = "cos_wheel_emerald", cat = Category.wheel, coins = 700, color = "#9ef0bf", color2 = "#1f8f56" },
+            new CosmeticDef { id = "cos_wheel_ruby", cat = Category.wheel, diamonds = 20, color = "#ffaaaa", color2 = "#c0283c" },
+            new CosmeticDef { id = "cos_wheel_night", cat = Category.wheel, diamonds = 35, color = "#a9b4ff", color2 = "#3b3f8f" },
+        };
 
         /// Chest contents and odds (shown to the player before opening).
         public Dictionary<ChestKind, ChestDef> chests = new Dictionary<ChestKind, ChestDef>
@@ -203,6 +233,21 @@ namespace KelimeZirvesi.Core
                         }
                         catch { }
                 return list.Count >= 3 && list.All(x => x.kind != null && x.target > 0 && x.amount > 0) && list.Select(x => x.kind).Distinct().Count() >= 3 ? list : d;
+            }
+            if (r.TryGetValue("cosmetics", out var cov) && cov is List<object> col)
+            {
+                var list = new List<CosmeticDef>();
+                foreach (var o in col)
+                    if (o is Dictionary<string, object> cd && cd.TryGetValue("id", out var idv) && idv is string id
+                        && cd.TryGetValue("cat", out var catv) && Enum.TryParse(catv as string, out Category cat))
+                    {
+                        int Int(string k) { try { return cd.TryGetValue(k, out var v) ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : 0; } catch { return 0; } }
+                        list.Add(new CosmeticDef { id = id, cat = cat, coins = Math.Max(0, Int("coins")), diamonds = Math.Max(0, Int("diamonds")),
+                            color = cd.TryGetValue("color", out var c1) ? c1 as string : null, color2 = cd.TryGetValue("color2", out var c2) ? c2 as string : null });
+                    }
+                // every category that has cosmetics needs a free default, and ids must be unique
+                if (list.Count > 0 && list.GroupBy(x => x.cat).All(g => g.Any(x => x.Free)) && list.Select(x => x.id).Distinct().Count() == list.Count)
+                    c.cosmetics = list;
             }
             if (r.TryGetValue("chests", out var chv) && chv is Dictionary<string, object> chd)
                 foreach (var kv in chd)
@@ -329,6 +374,17 @@ namespace KelimeZirvesi.Core
             return true;
         }
         public bool Spend(Currency c, int amount, string reason) => Spend(c.ToString(), amount, reason);
+
+        /// Pays `cost` of `item` and applies `with` to the save in the same update: both or neither.
+        public bool Spend(string reason, string item, int cost, Action<SaveData> with)
+        {
+            if (cost <= 0) return false;
+            int before = Read(D, item);
+            if (before < cost) return false;
+            store.Update(d => { Write(d, item, before - cost); Log(d, item, -cost, before - cost, reason, null); with?.Invoke(d); });
+            Changed?.Invoke(item, before, before - cost);
+            return true;
+        }
 
         /// Pays `cost` of `payItem` and receives every part in one save update: all or nothing.
         public bool Trade(string reason, string payItem, int cost, params (string item, int amount)[] parts)
@@ -621,6 +677,62 @@ namespace KelimeZirvesi.Core
                 }
             });
             return prizes;
+        }
+    }
+
+    /// Cosmetics: what the player owns and wears. Buying pays and adds the item in one save update
+    /// (Wallet.Spend) and puts it on. Ownership lives in SaveData.owned, the worn item per category
+    /// in SaveData.equipped.
+    public class CosmeticShop
+    {
+        readonly SaveStore store;
+        readonly Wallet wallet;
+        readonly EconomyConfig config;
+        public event Action<Category> Changed;
+
+        public CosmeticShop(SaveStore store, Wallet wallet, EconomyConfig config) { this.store = store; this.wallet = wallet; this.config = config; }
+
+        public static readonly Category[] Categories = { Category.outfit, Category.backpack, Category.wheel };
+        public IEnumerable<CosmeticDef> In(Category cat) => config.cosmetics.Where(c => c.cat == cat);
+        public CosmeticDef Get(string id) => config.cosmetics.FirstOrDefault(c => c.id == id);
+        public CosmeticDef Default(Category cat) => In(cat).FirstOrDefault(c => c.Free);
+        public bool Owns(string id) { var c = Get(id); return c != null && (c.Free || store.Data.owned.Contains(id)); }
+
+        /// What the player wears in `cat` (the default when nothing valid is worn).
+        public CosmeticDef Worn(Category cat)
+        {
+            if (store.Data.equipped.TryGetValue(cat, out var id))
+            {
+                var c = Get(id);
+                if (c != null && c.cat == cat && Owns(id)) return c;
+            }
+            return Default(cat);
+        }
+
+        public bool Buy(string id, Currency currency)
+        {
+            var c = Get(id);
+            if (c == null || Owns(id)) return false;
+            int price = c.Price(currency);
+            if (price <= 0) return false;
+            string item = currency == Currency.coins ? "coins" : "diamonds";
+            if (!wallet.Spend("cosmetic:" + id, item, price, d =>
+            {
+                if (!d.owned.Contains(id)) d.owned.Add(id);
+                d.equipped[c.cat] = id;
+                d.stats.itemsBought++;
+            })) return false;
+            Changed?.Invoke(c.cat);
+            return true;
+        }
+
+        public bool Equip(string id)
+        {
+            var c = Get(id);
+            if (c == null || !Owns(id)) return false;
+            store.Update(d => d.equipped[c.cat] = id);
+            Changed?.Invoke(c.cat);
+            return true;
         }
     }
 
