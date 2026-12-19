@@ -31,6 +31,7 @@ namespace KelimeZirvesi.World
         public GameObject[] ledgeDecor;
 
         static readonly Color Ink = new Color(0.27f, 0.15f, 0.06f);
+        static readonly Color ColumnTint = new Color(0.78f, 0.86f, 1.05f);
         // Word Tiles faces (Resources/Tiles): blue glass = still empty, white = hinted, gold = found.
         static Texture2D emptyFace, hintFace, foundFace;
 
@@ -57,6 +58,7 @@ namespace KelimeZirvesi.World
         public void Build(string[] words, System.Func<int, int, string> letter)
         {
             if (content != null) Destroy(content.gameObject);
+            if (flagMesh != null) { Destroy(flagMesh); flagMesh = null; }
             content = new GameObject("Tower").transform;
             content.SetParent(transform, false);
             rungs.Clear();
@@ -123,6 +125,8 @@ namespace KelimeZirvesi.World
             // the cylinder's UVs wrap once around and once up: tile the rock by its real size
             var block = new MaterialPropertyBlock();
             block.SetVector("_BaseMap_ST", new Vector4(6.2f * Mathf.PI / TexMetres, h / TexMetres, 0, 0));
+            // the warm sunset light turns grey rock brown: pull it back to a cool stone
+            block.SetColor("_BaseColor", ColumnTint);
             column.GetComponent<Renderer>().SetPropertyBlock(block);
             var cap = Prim(PrimitiveType.Sphere, content, snow, "ColumnCap");
             cap.localPosition = new Vector3(0.2f, h - 2f, 3.9f);
@@ -212,20 +216,79 @@ namespace KelimeZirvesi.World
             return t;
         }
 
+        const int FlagCols = 12, FlagRows = 4;
+        const float FlagW = 1.5f, FlagH = 0.95f;
+        Mesh flagMesh;
+        Vector3[] flagVerts;
+
         void BuildFlag(Vector3 at)
         {
             flag = new GameObject("Flag").transform;
             flag.SetParent(content, false);
             flag.localPosition = at;
             var pole = Prim(PrimitiveType.Cylinder, flag, metal, "Pole");
-            pole.localPosition = new Vector3(0, 1.3f, 0);
-            pole.localScale = new Vector3(0.1f, 1.3f, 0.1f);
-            var pivot = new GameObject("ClothPivot").transform;
-            pivot.SetParent(flag, false);
-            pivot.localPosition = new Vector3(0.03f, 2.2f, 0);
-            var cloth = Prim(PrimitiveType.Cube, pivot, flagCloth, "Cloth");
-            cloth.localPosition = new Vector3(0.55f, 0, 0);
-            cloth.localScale = new Vector3(1.1f, 0.7f, 0.03f);
+            pole.localPosition = new Vector3(0, 1.5f, 0);
+            pole.localScale = new Vector3(0.09f, 1.5f, 0.09f);
+            var knob = Prim(PrimitiveType.Sphere, flag, metal, "Knob");
+            knob.localPosition = new Vector3(0, 3.05f, 0);
+            knob.localScale = Vector3.one * 0.24f;
+            var gold = new MaterialPropertyBlock();
+            gold.SetColor("_BaseColor", new Color(1f, 0.78f, 0.2f));
+            knob.GetComponent<Renderer>().SetPropertyBlock(gold);
+
+            // a cloth grid, both faces, waved in Update
+            var cloth = new GameObject("Cloth");
+            cloth.transform.SetParent(flag, false);
+            cloth.transform.localPosition = new Vector3(0.05f, 2.92f - FlagH, 0);
+            int vx = FlagCols + 1, vy = FlagRows + 1, n = vx * vy;
+            flagVerts = new Vector3[n * 2];
+            var uv = new Vector2[n * 2];
+            var tris = new List<int>();
+            for (int j = 0; j < vy; j++)
+                for (int i = 0; i < vx; i++)
+                {
+                    int k = j * vx + i;
+                    flagVerts[k] = flagVerts[k + n] = new Vector3(i * FlagW / FlagCols, j * FlagH / FlagRows, 0);
+                    uv[k] = uv[k + n] = new Vector2(i / (float)FlagCols, j / (float)FlagRows);
+                    if (i == FlagCols || j == FlagRows) continue;
+                    int a = k, b = k + 1, c = k + vx, d = k + vx + 1;
+                    tris.AddRange(new[] { a, c, b, b, c, d });                 // front (faces -z, the camera)
+                    tris.AddRange(new[] { a + n, b + n, c + n, b + n, d + n, c + n });   // back
+                }
+            flagMesh = new Mesh { name = "FlagCloth" };
+            flagMesh.MarkDynamic();
+            flagMesh.vertices = flagVerts;
+            flagMesh.uv = uv;
+            flagMesh.SetTriangles(tris, 0);
+            flagMesh.RecalculateNormals();
+            flagMesh.RecalculateBounds();
+            cloth.AddComponent<MeshFilter>().sharedMesh = flagMesh;
+            var r = cloth.AddComponent<MeshRenderer>();
+            r.sharedMaterial = flagCloth;
+            var tex = Resources.Load<Texture2D>("Tiles/flag");
+            var mpb = new MaterialPropertyBlock();
+            mpb.SetColor("_BaseColor", Color.white);
+            if (tex != null) mpb.SetTexture("_BaseMap", tex);
+            mpb.SetVector("_BaseMap_ST", new Vector4(1, 1, 0, 0));
+            r.SetPropertyBlock(mpb);
+        }
+
+        void WaveFlag(float time)
+        {
+            if (flagMesh == null) return;
+            int vx = FlagCols + 1, n = flagVerts.Length / 2;
+            for (int k = 0; k < n; k++)
+            {
+                int i = k % vx;
+                float u = i / (float)FlagCols;                  // 0 at the pole, 1 at the free edge
+                var v = flagVerts[k];
+                float j = (k / vx) / (float)FlagRows;
+                v.z = Mathf.Sin(time * 4.2f - u * 5.5f + j * 0.8f) * 0.16f * u;
+                v.y = j * FlagH - u * u * 0.08f;                // the free edge droops a little
+                flagVerts[k] = flagVerts[k + n] = v;
+            }
+            flagMesh.vertices = flagVerts;
+            flagMesh.RecalculateNormals();
         }
 
         /// Metres covered by one repeat of a tiling texture.
@@ -408,11 +471,7 @@ namespace KelimeZirvesi.World
                     }
                 }
             }
-            if (flag != null)
-            {
-                var pivot = flag.GetChild(1);
-                pivot.localRotation = Quaternion.Euler(0, Mathf.Sin(time * 3) * 18f, Mathf.Sin(time * 5) * 3f);
-            }
+            if (flag != null) WaveFlag(time);
         }
     }
 }

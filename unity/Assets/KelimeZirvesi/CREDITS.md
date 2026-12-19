@@ -21,7 +21,7 @@ Bu klasöre yalnızca yeniden dağıtımına izin verilen (CC0) paketler kondu; 
 | `Audio/Sfx` | 400+ Sounds Pack | Chequered Ink (ci.itch.io) | Seçilmiş 47 ses, mono OGG'ye çevrildi (`letter_1..9` = Match Three ksilofon notaları). |
 
 | `Resources/UI` | Oyunun kendi arayüz görselleri (butonlar, jetonlar, kart, altın, elmas, sandık, kalp, yıldız) | Kelime Zirvesi (kodla üretildi) | CC0. |
-| `Resources/Tiles` | Word Tiles Graphics Pack'ten 4 taş (yukarıdaki satırla aynı paket) | Chequered Ink | Kuledeki 3D harf taşlarının yüzü. |
+| `Resources/Tiles` | Word Tiles Graphics Pack'ten 4 taş (yukarıdaki satırla aynı paket) | Chequered Ink | Kuledeki 3D harf taşlarının yüzü. `flag.png` (zirve bayrağı) oyunun kendi görseli, kodla üretildi, CC0. |
 
 Web sürümündeki modeller (Quaternius Universal Animation Library ve Stylized Nature MegaKit) de CC0'dır, bkz. `public/models/LICENSE.txt`.
 

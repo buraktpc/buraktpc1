@@ -1,6 +1,6 @@
 // Portrait-only UI root: a UI Toolkit panel scaled from a 1080x1920 reference,
 // kept inside the device safe area and split into the three fixed zones:
-// HUD (top 10%), world (middle 55%) and controls (bottom 35%).
+// HUD and controls keep their 9:16 heights (10% and 35% of 1920); the world zone takes the rest.
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,6 +11,20 @@ namespace KelimeZirvesi.UI
     {
         public static readonly Vector2Int Reference = new Vector2Int(1080, 1920);
         public const float HudShare = 0.10f, WorldShare = 0.55f, ControlsShare = 0.35f;
+        /// Zone heights in panel units (the 9:16 shares of the 1920 reference height).
+        public const float HudHeight = HudShare * 1920, ControlsHeight = ControlsShare * 1920;
+
+        /// Screen fractions covered above and below the world zone (HUD + safe area, controls + safe area).
+        public static void Insets(out float top, out float bottom)
+        {
+            float w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
+            float k = Reference.x / w;                       // panel units per pixel
+            float panelH = h * k;
+            Rect s = Screen.safeArea;
+            top = Mathf.Clamp01(((h - s.yMax) * k + HudHeight) / panelH);
+            bottom = Mathf.Clamp01((s.yMin * k + ControlsHeight) / panelH);
+            if (top + bottom > 0.9f) { top = HudShare; bottom = ControlsShare; }
+        }
 
         [Tooltip("Optional. Created at runtime with a 1080x1920 reference when empty.")]
         public PanelSettings panelSettings;
@@ -63,18 +77,19 @@ namespace KelimeZirvesi.UI
             Safe.pickingMode = PickingMode.Ignore;
             root.Add(Safe);
 
-            Hud = Zone("hud", HudShare);
-            World = Zone("world", WorldShare);
-            Controls = Zone("controls", ControlsShare);
+            // HUD and controls keep their 9:16 height; a taller phone gives the extra room to the world
+            Hud = Zone("hud", 0, HudHeight);
+            World = Zone("world", 1, 0);
+            Controls = Zone("controls", 0, ControlsHeight);
             ApplySafeArea();
         }
 
-        VisualElement Zone(string name, float share)
+        VisualElement Zone(string name, float grow, float height)
         {
             var z = new VisualElement { name = name };
-            z.style.flexGrow = share;
-            z.style.flexShrink = 1;
-            z.style.flexBasis = 0;
+            z.style.flexGrow = grow;
+            z.style.flexShrink = grow > 0 ? 1 : 0;
+            z.style.flexBasis = height;
             z.pickingMode = PickingMode.Ignore;
             Safe.Add(z);
             return z;

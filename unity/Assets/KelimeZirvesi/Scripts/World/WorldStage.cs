@@ -16,9 +16,11 @@ namespace KelimeZirvesi.World
         public Camera cam;
 
         [Header("Framing")]
-        [Tooltip("Share of the screen covered by the HUD at the top and the controls at the bottom.")]
+        [Tooltip("Share of the screen covered by the HUD at the top and the controls at the bottom (recomputed from the screen at runtime).")]
         [Range(0, 0.5f)] public float topInset = 0.10f;
         [Range(0, 0.6f)] public float bottomInset = 0.35f;
+        [Tooltip("Where the climber stands inside the visible gap (0 = bottom edge, 1 = top edge).")]
+        [Range(0.05f, 0.5f)] public float climberAnchor = 0.08f;
         [Tooltip("World width that must fit across the screen.")]
         public float fitWidth = 7.8f;
         public float minDistance = 11f;
@@ -29,7 +31,7 @@ namespace KelimeZirvesi.World
 
         public event Action ClimbStep;   // fired on each rung of a ladder (sound hook)
 
-        public static float FocusY(int rung) => Tower3D.RungY(rung) + 2.6f;
+        public static float FocusY(int rung) => Tower3D.RungY(rung);   // the climber's standing height
 
         public void LoadLevel(string[] words, Func<int, int, string> letter)
         {
@@ -74,7 +76,7 @@ namespace KelimeZirvesi.World
         /// Last word found: climb onto the summit and celebrate.
         IEnumerator Finish(Action finished)
         {
-            camTargetY = tower.SummitY + 1.2f;
+            camTargetY = tower.SummitY;
             yield return new WaitForSeconds(0.5f);
             int n = tower.Count;
             var path = Route(n - 1, n);
@@ -111,25 +113,29 @@ namespace KelimeZirvesi.World
         void UpdateCamera(bool snap)
         {
             if (cam == null) return;
-            camY = snap ? camTargetY : Mathf.Lerp(camY, camTargetY, 1 - Mathf.Exp(-followSpeed * Time.deltaTime));
-            float aspect = cam.aspect;
-            float visibleH = 1 - topInset - bottomInset;
-            float tanHalf = Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
-            float distW = fitWidth / (2 * tanHalf * aspect);
-            float distH = 7.2f / (2 * tanHalf * visibleH);
-            float dist = Mathf.Max(distW, distH, minDistance);
-            cam.transform.position = new Vector3(1.0f, camY + 0.8f, -dist);
-            cam.transform.LookAt(new Vector3(0.2f, camY - 0.3f, 0));
-
-            if (Screen.width != lastW || Screen.height != lastH || snap)
+            bool resized = Screen.width != lastW || Screen.height != lastH || snap;
+            if (resized)
             {
                 lastW = Screen.width; lastH = Screen.height;
+                if (Application.isPlaying) KelimeZirvesi.UI.PortraitRoot.Insets(out topInset, out bottomInset);
                 // shift the image up so the scene's centre sits between HUD and wheel
                 cam.ResetProjectionMatrix();
                 var p = cam.projectionMatrix;
                 p.m12 = -(bottomInset - topInset);
                 cam.projectionMatrix = p;
             }
+            camY = snap ? camTargetY : Mathf.Lerp(camY, camTargetY, 1 - Mathf.Exp(-followSpeed * Time.deltaTime));
+            float aspect = cam.aspect;
+            float visibleH = Mathf.Max(0.1f, 1 - topInset - bottomInset);
+            float tanHalf = Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
+            float distW = fitWidth / (2 * tanHalf * aspect);
+            float distH = 7.2f / (2 * tanHalf * visibleH);
+            float dist = Mathf.Max(distW, distH, minDistance);
+            // keep the climber low in the gap so the ledges above stay in view
+            float gapH = 2 * dist * tanHalf * visibleH;
+            float y = camY + (0.5f - climberAnchor) * gapH;
+            cam.transform.position = new Vector3(1.0f, y + 0.8f, -dist);
+            cam.transform.LookAt(new Vector3(0.2f, y - 0.3f, 0));
         }
     }
 }
