@@ -58,6 +58,13 @@ namespace KelimeZirvesi.Game
         VisualElement ladder, overlay, previewBox, coinPill, gemPill, hintBadge, hintPrice, hintTray, questBadge;
         Label questCount;
         VisualElement trophyBadge;
+        enum PlayMode { Adventure, Puzzle, Endless }
+        PlayMode mode = PlayMode.Adventure;
+        int adventureLevel = 1, endlessCleared, endlessLast;
+        string endlessRun;
+        VisualElement eventBanner;
+        Label eventText;
+        float eventCheckAt;
         Label trophyCount;
         readonly List<List<Label>> cells = new List<List<Label>>();
         readonly System.Random rng = new System.Random();
@@ -98,6 +105,7 @@ namespace KelimeZirvesi.Game
 
         void Update()
         {
+            if (Time.unscaledTime >= eventCheckAt) RefreshEvent();
             if (toast != null && toastUntil > 0 && Time.time > toastUntil) { toast.style.opacity = 0; toastUntil = 0; }
         }
 
@@ -119,9 +127,31 @@ namespace KelimeZirvesi.Game
             hud.style.paddingLeft = hud.style.paddingRight = 28;
             var titleBox = Pill(92);
             titleBox.style.paddingLeft = titleBox.style.paddingRight = 34;
+            titleBox.style.flexDirection = FlexDirection.Row;
+            titleBox.style.alignItems = Align.Center;
+            titleBox.style.paddingLeft = 16;
+            var modeIcon = Ui.Icon("star_on", 58);
+            modeIcon.style.marginRight = 8;
+            titleBox.Add(modeIcon);
             title = Ui.Text("", 46, Color.white, 4);
             titleBox.Add(title);
             hud.Add(titleBox);
+            // tapping the title opens the play modes (adventure, daily puzzle, endless)
+            titleBox.AddManipulator(new Clickable(() => { Ui.Press(titleBox); ShowModes(); }));
+
+            // a banner under the HUD while an event runs
+            eventBanner = new VisualElement().Skin("pill_purple", 72);
+            eventBanner.style.position = Position.Absolute;
+            eventBanner.style.top = 6;
+            eventBanner.style.alignSelf = Align.Center;
+            eventBanner.style.height = 72;
+            eventBanner.style.paddingLeft = eventBanner.style.paddingRight = 30;
+            eventBanner.style.paddingBottom = 6;
+            eventBanner.style.justifyContent = Justify.Center;
+            eventText = Ui.Text("", 32, Color.white, 3);
+            eventBanner.Add(eventText);
+            eventBanner.pickingMode = PickingMode.Ignore;
+            eventBanner.style.display = DisplayStyle.None;
             var gap = new VisualElement(); gap.style.flexGrow = 1; hud.Add(gap);
             coinPill = Counter("coin", out coinLabel, 200);
             gemPill = Counter("gem", out gemLabel, 160);
@@ -153,6 +183,7 @@ namespace KelimeZirvesi.Game
             ladder.style.paddingTop = ladder.style.paddingBottom = 20;
             ladder.pickingMode = PickingMode.Ignore;
             ui.World.Add(ladder);
+            ui.World.Add(eventBanner);
 
             // Controls: preview word, then shuffle | wheel | hint
             var c = ui.Controls;
@@ -316,7 +347,11 @@ namespace KelimeZirvesi.Game
             level = data.id;
             game = new LadderGame(data, language);
             runId = Guid.NewGuid().ToString("N");
-            title.text = $"{Strings.Get("level")} {level}";
+            if (mode == PlayMode.Adventure) adventureLevel = level;
+            title.text = mode == PlayMode.Puzzle ? Strings.Get("eco.mode.puzzleShort")
+                       : mode == PlayMode.Endless ? Strings.Fmt("eco.mode.endlessShort", endlessCleared + 1)
+                       : $"{Strings.Get("level")} {level}";
+            RefreshEvent();
             wheel.SetLetters(data.letters, language);
             if (stage != null)
             {
@@ -763,8 +798,8 @@ namespace KelimeZirvesi.Game
             {
                 var q = qs[i];
                 int index = i;
-                list.Add(QuestRow(Strings.Fmt("eco.quest.kind." + q.kind, q.target), q.progress, q.target, q.item, q.reward, q.claimed,
-                    row => { if (eco.Quests.Claim(weekly, index)) QuestPaid(row, q.item, q.reward, refill); }));
+                list.Add(QuestRow(Strings.Fmt("eco.quest.kind." + q.kind, q.target), q.progress, q.target, q.item, q.reward * eco.Events.Multiplier("quests2x"), q.claimed,
+                    row => { if (eco.Quests.Claim(weekly, index)) QuestPaid(row, q.item, eco.Quests.LastPaid, refill); }));
             }
             if (!weekly)
             {
@@ -844,6 +879,229 @@ namespace KelimeZirvesi.Game
                 RefreshTrophyBadge();
             });
             refill();
+        }
+
+        // ---------------- play modes and events ----------------
+
+        int LevelCount => Mathf.Max(1, Levels.Get(language).Count);
+
+        void RefreshEvent()
+        {
+            eventCheckAt = Time.unscaledTime + 30;
+            if (eventBanner == null || eco == null) return;
+            var ev = eco.Events.Active();
+            eventBanner.style.display = ev != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (ev != null) eventText.text = EventLine(ev);
+        }
+
+        static string EventLine(GameEvent ev)
+        {
+            var left = ev.ends - DateTimeOffset.Now;
+            string time = left.TotalHours >= 1
+                ? Strings.Get("eco.event.leftH").Replace("{h}", ((int)left.TotalHours).ToString())
+                : Strings.Fmt("eco.event.leftM", Math.Max(1, left.Minutes));
+            return Strings.Fmt("eco.event.kind." + ev.kind, ev.multiplier) + "  ·  " + time;
+        }
+
+        /// Adventure, today's puzzle and endless mode, with the running event.
+        void ShowModes()
+        {
+            if (game != null && (game.Complete || game.Failed)) return;
+            if (overlay.style.display == DisplayStyle.Flex && holdHud) return;
+            CloseHintTray();
+            wheel.ClearSelection();
+            overlay.Clear();
+            var card = Card(Strings.Get("eco.mode.title"), 980);
+            var body = card[0];
+            body.style.paddingLeft = body.style.paddingRight = 30;
+            var ev = eco.Events.Active();
+            if (ev != null)
+            {
+                var banner = new VisualElement().Skin("pill_purple", 84);
+                banner.style.height = 84; banner.style.paddingLeft = banner.style.paddingRight = 26; banner.style.paddingBottom = 6;
+                banner.style.justifyContent = Justify.Center; banner.style.marginBottom = 10;
+                banner.Add(Ui.Text(EventLine(ev), 32, Color.white, 3));
+                body.Add(banner);
+            }
+            VisualElement ModeRow(string icon, string name, string sub, string button, string skin, Action go)
+            {
+                var row = ShopRow(icon, name, sub);
+                row.style.height = StyleKeyword.Auto;
+                row.style.width = Length.Percent(100);
+                row.style.minHeight = 140;
+                row.style.paddingTop = row.style.paddingBottom = 14;
+                var texts = row[1];
+                texts.style.flexShrink = 1;
+                texts.style.flexGrow = 1;
+                texts.style.flexBasis = 0;
+                var subLabel = texts.childCount > 1 ? texts[1] as Label : null;
+                if (subLabel != null) { subLabel.style.whiteSpace = WhiteSpace.Normal; subLabel.style.unityTextAlign = TextAnchor.UpperLeft; }
+                var btn = Ui.Button(button, skin, go, 210, 100);
+                btn.style.flexShrink = 0;
+                btn.style.marginLeft = 12;
+                row.Add(btn);
+                return row;
+            }
+            body.Add(ModeRow("star_on", Strings.Get("eco.mode.adventure"), $"{Strings.Get("level")} {adventureLevel}",
+                Strings.Get("eco.mode.play"), mode == PlayMode.Adventure ? "btn_blue" : "btn_green", BackToAdventure));
+            string puzzleSub = eco.Modes.PuzzleSolvedToday
+                ? Strings.Fmt("eco.mode.puzzleDone", eco.Modes.PuzzleStreak)
+                : Strings.Get("eco.mode.puzzleReward").Replace("{c}", eco.Config.puzzleCoins.ToString()).Replace("{d}", eco.Config.puzzleDiamonds.ToString());
+            body.Add(ModeRow("quest", Strings.Get("eco.mode.puzzle"), puzzleSub, Strings.Get("eco.mode.play"), "btn_green", StartPuzzle));
+            string endlessSub = Strings.Get("eco.mode.endlessSub").Replace("{best}", eco.Store.Data.endlessBest.ToString())
+                .Replace("{c}", eco.Config.endlessCoins.ToString()).Replace("{n}", eco.Config.endlessDiamondsEvery.ToString());
+            body.Add(ModeRow("trophy", Strings.Get("eco.mode.endless"), endlessSub, Strings.Get("eco.mode.start"), "btn_green", StartEndless));
+            var note = Ui.Text(Strings.Get("eco.mode.note"), 30, new Color(0.45f, 0.3f, 0.2f));
+            note.style.whiteSpace = WhiteSpace.Normal;
+            note.style.marginTop = 12;
+            body.Add(note);
+            var close = Ui.Button(Strings.Get("eco.shop.close"), "btn_orange", CloseOverlay, 420, 110);
+            close.style.marginTop = 16;
+            body.Add(close);
+            OpenOverlay(card);
+        }
+
+        void BackToAdventure()
+        {
+            mode = PlayMode.Adventure;
+            LoadLevel(adventureLevel);
+        }
+
+        void StartPuzzle()
+        {
+            mode = PlayMode.Puzzle;
+            LoadLevel(eco.Modes.PuzzleLevel(LevelCount));
+        }
+
+        void StartEndless()
+        {
+            mode = PlayMode.Endless;
+            endlessCleared = 0;
+            endlessRun = Guid.NewGuid().ToString("N");
+            NextEndless();
+        }
+
+        void NextEndless()
+        {
+            mode = PlayMode.Endless;
+            endlessLast = eco.Modes.EndlessLevel(rng, LevelCount, endlessLast);
+            LoadLevel(endlessLast);
+        }
+
+        /// The end of a puzzle or endless level: its own rewards, then the next step of the mode.
+        void ShowModeEnd(bool won)
+        {
+            if (!won)
+            {
+                if (mode == PlayMode.Endless)
+                {
+                    var over = Card(Strings.Get("eco.mode.endlessOver"), 860);
+                    var t = Ui.Text(Strings.Get("eco.mode.endlessResult").Replace("{n}", endlessCleared.ToString()).Replace("{best}", eco.Store.Data.endlessBest.ToString()), 42, Ui.Ink);
+                    t.style.whiteSpace = WhiteSpace.Normal;
+                    over[0].Add(t);
+                    var again = Ui.Button(Strings.Get("eco.mode.restart"), "btn_green", StartEndless);
+                    again.style.marginTop = 30;
+                    over[0].Add(again);
+                    var back = Ui.Button(Strings.Get("eco.mode.backAdventure"), "btn_orange", BackToAdventure, 520, 110);
+                    back.style.marginTop = 14;
+                    over[0].Add(back);
+                    OpenOverlay(over);
+                }
+                else
+                {
+                    var card = Card(Strings.Get("failed"), 860);
+                    var t = Ui.Text(Strings.Get("failedText"), 44, Ui.Ink);
+                    t.style.whiteSpace = WhiteSpace.Normal;
+                    card[0].Add(t);
+                    var again = Ui.Button(Strings.Get("tryAgain"), "btn_green", StartPuzzle);
+                    again.style.marginTop = 34;
+                    card[0].Add(again);
+                    var back = Ui.Button(Strings.Get("eco.mode.backAdventure"), "btn_orange", BackToAdventure, 520, 110);
+                    back.style.marginTop = 14;
+                    card[0].Add(back);
+                    OpenOverlay(card);
+                }
+                Play(failClip);
+                return;
+            }
+
+            holdHud = true;   // the HUD catches up when the rewards land
+            eco.Rewards.ModeLevelComplete(game.Stars(), game.HintsUsed, game.FoundCount);
+            List<RewardLine> lines;
+            string heading, note = null;
+            Action next;
+            string nextText;
+            if (mode == PlayMode.Puzzle)
+            {
+                lines = eco.Modes.CompletePuzzle();
+                heading = Strings.Get("eco.mode.puzzleSolved");
+                note = (lines.Count == 0 ? Strings.Get("eco.mode.puzzleAlready") + " " : "") + Strings.Fmt("eco.mode.streak", eco.Modes.PuzzleStreak);
+                next = BackToAdventure;
+                nextText = Strings.Get("eco.mode.backAdventure");
+            }
+            else
+            {
+                endlessCleared++;
+                lines = eco.Modes.EndlessCleared(endlessRun, endlessCleared);
+                heading = Strings.Fmt("eco.mode.endlessCleared", endlessCleared);
+                note = Strings.Fmt("eco.mode.best", eco.Store.Data.endlessBest);
+                next = NextEndless;
+                nextText = Strings.Get("eco.mode.next");
+            }
+            RewardCard(heading, lines, note, nextText, next);
+            Play(completeClip); Play(cheerClip, 0.6f);
+        }
+
+        void RewardCard(string heading, List<RewardLine> lines, string note, string nextText, Action next)
+        {
+            holdHud = true;
+            var end = Card(heading, 900);
+            var b = end[0];
+            var list = new VisualElement();
+            list.style.width = 720;
+            b.Add(list);
+            VisualElement coinTarget = null, gemTarget = null;
+            int delay = 300;
+            foreach (var line in lines)
+            {
+                var rowEl = RewardRow(line, delay);
+                if (line.item == "coins" && coinTarget == null) coinTarget = rowEl;
+                if (line.item == "diamonds" && gemTarget == null) gemTarget = rowEl;
+                list.Add(rowEl);
+                delay += 260;
+            }
+            if (note != null)
+            {
+                var n = Ui.Text(note, 34, new Color(0.55f, 0.38f, 0.22f));
+                n.style.whiteSpace = WhiteSpace.Normal;
+                n.style.marginTop = 12;
+                list.Add(n);
+            }
+            int coins = lines.Where(l => l.item == "coins").Sum(l => l.amount), gems = lines.Where(l => l.item == "diamonds").Sum(l => l.amount);
+            var go = Ui.Button(lines.Count > 0 ? Strings.Get("eco.collect") : nextText, "btn_green", () =>
+            {
+                if (overlay.userData is string s && s == "collecting") return;
+                overlay.userData = "collecting";
+                int flights = 0;
+                void Landed() { if (--flights <= 0) { holdHud = false; overlay.userData = null; RefreshWallet(false); next(); } }
+                if (coins > 0) { flights++; FlyIcons("coin", coinTarget ?? list, coinPill, Mathf.Clamp(coins / 4, 4, 12), Landed); }
+                if (gems > 0) { flights++; FlyIcons("gem", gemTarget ?? list, gemPill, Mathf.Clamp(gems, 2, 6), Landed); }
+                if (flights == 0) { holdHud = false; overlay.userData = null; RefreshWallet(false); next(); }
+            });
+            go.style.marginTop = 28;
+            b.Add(go);
+            if (mode == PlayMode.Endless)
+            {
+                var stop = Ui.Button(Strings.Get("eco.mode.stop"), "btn_orange", () =>
+                {
+                    if (overlay.userData is string s && s == "collecting") return;
+                    holdHud = false; RefreshWallet(false); BackToAdventure();
+                }, 420, 110);
+                stop.style.marginTop = 14;
+                b.Add(stop);
+            }
+            overlay.userData = null;
+            OpenOverlay(end);
         }
 
         // ---------------- profile and achievements ----------------
@@ -1509,6 +1767,7 @@ namespace KelimeZirvesi.Game
             CloseHintTray();
             wheel.ClearSelection();
             overlay.Clear();
+            if (mode != PlayMode.Adventure) { ShowModeEnd(won); return; }
             if (!won)
             {
                 var card = Card(Strings.Get("failed"), 860);

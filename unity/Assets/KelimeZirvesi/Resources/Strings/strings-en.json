@@ -228,7 +228,9 @@
       "threeStars": "Three-star bonus",
       "milestone": "Milestone",
       "freeHint": "Free hint",
-      "chest": "From the chest"
+      "chest": "From the chest",
+      "puzzle": "Daily puzzle",
+      "endless": "Endless mode"
     },
     "item": {
       "hint_bulb": "Bulb",
@@ -363,6 +365,40 @@
         "streak": "Log in {n} days in a row",
         "chests": "Open {n} chests",
         "looks": "Buy {n} looks"
+      }
+    },
+    "mode": {
+      "title": "Play modes",
+      "adventure": "Adventure",
+      "puzzle": "Daily puzzle",
+      "endless": "Endless mode",
+      "play": "Play",
+      "start": "Start",
+      "puzzleReward": "Same level for everyone. Today's reward: {c} gold + {d} diamonds",
+      "puzzleDone": "Solved today. Streak: {n} days",
+      "puzzleShort": "Daily puzzle",
+      "endlessShort": "Endless · {n}",
+      "endlessSub": "Random levels until your hearts run out. {c} gold per level, 1 diamond every {n} levels. Best: {best}",
+      "note": "The puzzle and endless mode do not change your adventure progress or stars; they count for quests and achievements.",
+      "puzzleSolved": "Daily puzzle solved!",
+      "puzzleAlready": "Today's reward was already collected.",
+      "streak": "Streak: {n} days",
+      "endlessCleared": "Level {n} cleared!",
+      "best": "Best run: {n} levels",
+      "next": "Next level",
+      "stop": "Finish",
+      "endlessOver": "Endless run over",
+      "endlessResult": "You cleared {n} levels this run. Your best run: {best} levels.",
+      "restart": "Start again",
+      "backAdventure": "Back to adventure"
+    },
+    "event": {
+      "leftH": "{h} h left",
+      "leftM": "{n} min left",
+      "kind": {
+        "coins2x": "Event: level gold x{n}",
+        "bonus2x": "Event: bonus word gold x{n}",
+        "quests2x": "Event: quest rewards x{n}"
       }
     }
   }

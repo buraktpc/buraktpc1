@@ -76,6 +76,8 @@ namespace KelimeZirvesi.Game
         public ChestManager Chests { get; private set; }
         public CosmeticShop Cosmetics { get; private set; }
         public AchievementManager Achievements { get; private set; }
+        public EventManager Events { get; private set; }
+        public ModeManager Modes { get; private set; }
         public RewardManager Rewards { get; private set; }
         public EconomyConfig Config { get; private set; }
 
@@ -98,6 +100,10 @@ namespace KelimeZirvesi.Game
             Cosmetics = new CosmeticShop(Store, Wallet, Config);
             Achievements = new AchievementManager(Store, Wallet, Config);
             Rewards.Progress += (kind, n) => Achievements.Touch();
+            Events = new EventManager(Config);
+            Rewards.Events = Events;
+            Quests.Events = Events;
+            Modes = new ModeManager(Store, Wallet, Config);
             Store.Changed += () => { if (flushAt < 0) flushAt = Time.unscaledTime + 0.5f; };
         }
 

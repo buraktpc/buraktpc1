@@ -17,6 +17,14 @@ namespace KelimeZirvesi.Core
 
     public class HintPrice { public int coins, diamonds; }
 
+    /// A limited-time event that multiplies one kind of reward.
+    public class GameEvent
+    {
+        public static readonly string[] Kinds = { "coins2x", "bonus2x", "quests2x" };
+        public string id, kind; public int multiplier = 2;
+        public DateTimeOffset starts, ends;
+    }
+
     /// One step of an achievement: reach `target` of the stat, get `amount` of `item`.
     public class AchievementTier { public int target; public string item = "coins"; public int amount; }
     /// An achievement: a stat and its tiers, in rising order.
@@ -118,6 +126,14 @@ namespace KelimeZirvesi.Core
         };
         /// Extra reward for finishing all three daily quests.
         public string dailyAllItem = "diamonds"; public int dailyAllAmount = 3;
+        /// Daily puzzle: one level for everyone each day, paid once per day.
+        public int puzzleCoins = 100, puzzleDiamonds = 2;
+        /// Endless mode: random levels in a row until the hearts run out.
+        public int endlessCoins = 10, endlessDiamondsEvery = 5, endlessDiamonds = 1;
+        /// Weekend events (Saturday and Sunday) rotate by ISO week; dated events in `events` win.
+        public bool weekendEvents = true;
+        public List<string> weekendKinds = new List<string> { "coins2x", "bonus2x", "quests2x" };
+        public List<GameEvent> events = new List<GameEvent>();
 
         /// Achievements: tiers of a stat; each tier is claimed once (key "ach:<id>:<tier>").
         public List<AchievementDef2> achievements = new List<AchievementDef2>
@@ -234,6 +250,26 @@ namespace KelimeZirvesi.Core
             c.magnifierRungs = I("magnifierRungs", c.magnifierRungs);
             c.clockToleranceMinutes = I("clockToleranceMinutes", c.clockToleranceMinutes);
             c.dailyAllAmount = I("dailyAllAmount", c.dailyAllAmount);
+            c.puzzleCoins = Math.Max(0, I("puzzleCoins", c.puzzleCoins)); c.puzzleDiamonds = Math.Max(0, I("puzzleDiamonds", c.puzzleDiamonds));
+            c.endlessCoins = Math.Max(0, I("endlessCoins", c.endlessCoins));
+            c.endlessDiamondsEvery = Math.Max(0, I("endlessDiamondsEvery", c.endlessDiamondsEvery)); c.endlessDiamonds = Math.Max(0, I("endlessDiamonds", c.endlessDiamonds));
+            if (r.TryGetValue("weekendEvents", out var we) && we is bool web) c.weekendEvents = web;
+            if (r.TryGetValue("weekendKinds", out var wk) && wk is List<object> wkl)
+            {
+                var kinds = wkl.OfType<string>().Where(k => GameEvent.Kinds.Contains(k)).ToList();
+                if (kinds.Count > 0) c.weekendKinds = kinds;
+            }
+            if (r.TryGetValue("events", out var evv) && evv is List<object> evl)
+                foreach (var o in evl)
+                    if (o is Dictionary<string, object> ed && ed.TryGetValue("id", out var eid) && eid is string eids
+                        && ed.TryGetValue("kind", out var ek) && ek is string eks && GameEvent.Kinds.Contains(eks)
+                        && ed.TryGetValue("from", out var ef) && DateTimeOffset.TryParse(ef as string, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var from)
+                        && ed.TryGetValue("to", out var et) && DateTimeOffset.TryParse(et as string, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var to) && to > from)
+                    {
+                        int mult = 2;
+                        try { if (ed.TryGetValue("multiplier", out var mv)) mult = Math.Max(1, Math.Min(5, Convert.ToInt32(mv, CultureInfo.InvariantCulture))); } catch { }
+                        c.events.Add(new GameEvent { id = eids, kind = eks, multiplier = mult, starts = from, ends = to });
+                    }
             if (r.TryGetValue("dailyAllItem", out var dai) && dai is string dais) c.dailyAllItem = dais;
             List<QuestDef> Quests(string k, List<QuestDef> d)
             {
@@ -636,6 +672,11 @@ namespace KelimeZirvesi.Core
         public int Claimable => Daily.Count(q => Done(q) && !q.claimed) + Weekly.Count(q => Done(q) && !q.claimed) + (AllDailyDone && !AllDailyClaimed ? 1 : 0);
 
         /// Pays a finished quest once. `weekly` picks the list, `index` the quest.
+        /// Set by the service: events that multiply rewards (null = no events).
+        public EventManager Events;
+        /// What the last Claim paid (events can raise it above the quest's own reward).
+        public int LastPaid { get; private set; }
+
         public bool Claim(bool weekly, int index)
         {
             Roll();
@@ -644,12 +685,14 @@ namespace KelimeZirvesi.Core
             var q = list[index];
             if (!Done(q) || q.claimed) return false;
             string key = (weekly ? "quest:w:" + store.Data.questWeek : "quest:d:" + store.Data.questDay) + ":" + index;
-            if (!wallet.Grant(key, weekly ? "quest:weekly" : "quest:daily", (q.item, q.reward))) { store.Update(x => q.claimed = true); return false; }
+            int amount = q.reward * (Events?.Multiplier("quests2x") ?? 1);
+            if (!wallet.Grant(key, weekly ? "quest:weekly" : "quest:daily", (q.item, amount))) { store.Update(x => q.claimed = true); return false; }
+            LastPaid = amount;
             store.Update(x =>
             {
                 q.claimed = true;
-                if (q.item == "coins") x.stats.coinsEarned += q.reward;
-                if (q.item == "diamonds") x.stats.diamondsEarned += q.reward;
+                if (q.item == "coins") x.stats.coinsEarned += amount;
+                if (q.item == "diamonds") x.stats.diamondsEarned += amount;
             });
             Changed?.Invoke();
             return true;
@@ -843,6 +886,113 @@ namespace KelimeZirvesi.Core
         public void Touch() => Changed?.Invoke();
     }
 
+    /// Events: dated events from the config, otherwise a weekend event (Saturday and Sunday,
+    /// local time) whose kind rotates by ISO week. Only the multiplier changes; keys stay the same,
+    /// so nothing is paid twice.
+    public class EventManager
+    {
+        readonly EconomyConfig config;
+        public Func<DateTimeOffset> Now = () => DateTimeOffset.Now;
+        public EventManager(EconomyConfig config) { this.config = config; }
+
+        public GameEvent Active()
+        {
+            var now = Now();
+            var dated = config.events.FirstOrDefault(e => now >= e.starts && now < e.ends);
+            if (dated != null) return dated;
+            if (!config.weekendEvents || config.weekendKinds.Count == 0) return null;
+            var day = now.DayOfWeek;
+            if (day != DayOfWeek.Saturday && day != DayOfWeek.Sunday) return null;
+            var sat = now.Date.AddDays(day == DayOfWeek.Sunday ? -1 : 0);
+            var start = new DateTimeOffset(sat, now.Offset);
+            int week = ISOWeek.GetWeekOfYear(sat);
+            string kind = config.weekendKinds[week % config.weekendKinds.Count];
+            return new GameEvent { id = "weekend:" + QuestManager.DayKey(start), kind = kind, multiplier = 2, starts = start, ends = start.AddDays(2) };
+        }
+
+        public int Multiplier(string kind) { var e = Active(); return e != null && e.kind == kind ? e.multiplier : 1; }
+    }
+
+    /// Daily puzzle and endless mode. Neither touches the adventure's stars or unlocks: they pay
+    /// their own rewards (once per day / once per cleared level of a run) and update the stats so
+    /// quests and achievements still count.
+    public class ModeManager
+    {
+        readonly SaveStore store;
+        readonly Wallet wallet;
+        readonly EconomyConfig config;
+        public Func<DateTimeOffset> Now = () => DateTimeOffset.Now;
+
+        public ModeManager(SaveStore store, Wallet wallet, EconomyConfig config) { this.store = store; this.wallet = wallet; this.config = config; }
+
+        public string Today => QuestManager.DayKey(Now());
+        static uint Hash(string s) { uint h = 2166136261; foreach (char ch in s) { h ^= ch; h *= 16777619; } return h; }
+
+        /// Today's puzzle level (same for everyone on a date), from 1..levelCount.
+        public int PuzzleLevel(int levelCount) => levelCount <= 0 ? 1 : (int)(Hash("puzzle:" + Today) % (uint)levelCount) + 1;
+        public bool PuzzleSolvedToday => wallet.Granted("puzzle:" + Today);
+        public int PuzzleStreak
+        {
+            get
+            {
+                var d = store.Data;
+                string yesterday = QuestManager.DayKey(Now().AddDays(-1));
+                return d.puzzleLast == Today || d.puzzleLast == yesterday ? d.puzzleStreak : 0;
+            }
+        }
+
+        /// Pays today's puzzle (once per day). Returns the reward lines (empty if already paid).
+        public List<RewardLine> CompletePuzzle()
+        {
+            var lines = new List<RewardLine>();
+            string today = Today;
+            var parts = new List<(string, int)>();
+            if (config.puzzleCoins > 0) parts.Add(("coins", config.puzzleCoins));
+            if (config.puzzleDiamonds > 0) parts.Add(("diamonds", config.puzzleDiamonds));
+            if (parts.Count == 0 || !wallet.Grant("puzzle:" + today, "dailyPuzzle", parts.ToArray())) return lines;
+            string yesterday = QuestManager.DayKey(Now().AddDays(-1));
+            store.Update(d =>
+            {
+                d.puzzleStreak = d.puzzleLast == yesterday ? d.puzzleStreak + 1 : 1;
+                d.puzzleLast = today;
+                d.puzzlesSolved++;
+                d.stats.coinsEarned += config.puzzleCoins;
+                d.stats.diamondsEarned += config.puzzleDiamonds;
+            });
+            foreach (var (item, amount) in parts) lines.Add(new RewardLine { id = "puzzle", item = item, amount = amount });
+            return lines;
+        }
+
+        /// A random level for the endless run, never the same as `last`.
+        public int EndlessLevel(Random rng, int levelCount, int last)
+        {
+            if (levelCount <= 1) return 1;
+            int n;
+            do n = rng.Next(1, levelCount + 1); while (n == last);
+            return n;
+        }
+
+        /// Pays the `cleared`-th level of endless run `runId` (once) and keeps the best run.
+        public List<RewardLine> EndlessCleared(string runId, int cleared)
+        {
+            var lines = new List<RewardLine>();
+            if (cleared <= 0) return lines;
+            var parts = new List<(string, int)>();
+            if (config.endlessCoins > 0) parts.Add(("coins", config.endlessCoins));
+            bool gem = config.endlessDiamondsEvery > 0 && cleared % config.endlessDiamondsEvery == 0 && config.endlessDiamonds > 0;
+            if (gem) parts.Add(("diamonds", config.endlessDiamonds));
+            store.Update(d => d.endlessBest = Math.Max(d.endlessBest, cleared));
+            if (parts.Count == 0 || !wallet.Grant("endless:" + runId + ":" + cleared, "endless", parts.ToArray())) return lines;
+            store.Update(d =>
+            {
+                d.stats.coinsEarned += config.endlessCoins;
+                if (gem) d.stats.diamondsEarned += config.endlessDiamonds;
+            });
+            foreach (var (item, amount) in parts) lines.Add(new RewardLine { id = "endless", item = item, amount = amount });
+            return lines;
+        }
+    }
+
     public enum LoginStatus { Available, Claimed, ClockBack }
 
     /// DailyRewardManager: the 7-day login calendar. One claim per local calendar day, paid once
@@ -959,7 +1109,7 @@ namespace KelimeZirvesi.Core
             var r = new LevelReward { firstClear = first, stars = stars };
             void L(string lineId, string item, int n) { if (n > 0) r.lines.Add(new RewardLine { id = lineId, item = item, amount = n }); }
             if (!first) { L("replay", "coins", c.replayCoins); return r; }
-            L("level", "coins", c.FirstClearCoins(id));
+            L("level", "coins", c.FirstClearCoins(id) * Mult("coins2x"));
             if (hintsUsed == 0) L("noHint", "coins", c.noHintBonus);
             if (stars >= 3) L("threeStars", "coins", c.threeStarBonus);
             bool Every(int n) => n > 0 && id % n == 0;
@@ -1004,10 +1154,31 @@ namespace KelimeZirvesi.Core
             return r;
         }
 
+        /// A level finished in the daily puzzle or endless mode: counts for stats, quests and
+        /// achievements, but leaves the adventure's stars and unlocks alone and pays nothing here.
+        public void ModeLevelComplete(int stars, int hintsUsed, int wordsFound)
+        {
+            store.Update(d =>
+            {
+                d.stats.levelsCompleted++;
+                d.stats.wordsFound += wordsFound;
+                if (stars == 3) d.stats.perfectLevels++;
+                if (hintsUsed == 0) d.stats.noHintLevels++;
+            });
+            Progress?.Invoke("levels", 1);
+            Progress?.Invoke("words", wordsFound);
+            if (stars == 3) Progress?.Invoke("stars3", 1);
+            if (hintsUsed == 0) Progress?.Invoke("nohint", 1);
+        }
+
         /// Coins for a bonus word; each bonus word pays once per level.
+        /// Set by the service: events that multiply rewards (null = no events).
+        public EventManager Events;
+        int Mult(string kind) => Events?.Multiplier(kind) ?? 1;
+
         public int BonusWord(Lang lang, int levelId, string word)
         {
-            int n = Config.bonusWordCoins;
+            int n = Config.bonusWordCoins * Mult("bonus2x");
             if (!wallet.Grant($"bonus:{lang}:{levelId}:{word}", "bonusWord", ("coins", n))) return 0;
             store.Update(d => { d.stats.bonusWords++; d.stats.coinsEarned += n; if (!d.collection[lang].Contains(word)) d.collection[lang].Add(word); });
             Progress?.Invoke("bonus", 1);

@@ -228,7 +228,9 @@
       "threeStars": "Üç yıldız bonusu",
       "milestone": "Kilometre taşı",
       "freeHint": "Ücretsiz ipucu",
-      "chest": "Sandıktan"
+      "chest": "Sandıktan",
+      "puzzle": "Günlük bulmaca",
+      "endless": "Sonsuz mod"
     },
     "item": {
       "hint_bulb": "Ampul",
@@ -363,6 +365,40 @@
         "streak": "{n} gün üst üste gir",
         "chests": "{n} sandık aç",
         "looks": "{n} görünüm satın al"
+      }
+    },
+    "mode": {
+      "title": "Oyun modları",
+      "adventure": "Macera",
+      "puzzle": "Günlük bulmaca",
+      "endless": "Sonsuz mod",
+      "play": "Oyna",
+      "start": "Başla",
+      "puzzleReward": "Herkese aynı bölüm. Bugünün ödülü: {c} altın + {d} elmas",
+      "puzzleDone": "Bugün çözüldü. Seri: {n} gün",
+      "puzzleShort": "Günlük bulmaca",
+      "endlessShort": "Sonsuz · {n}",
+      "endlessSub": "Canın bitene kadar rastgele bölümler. Her bölüm {c} altın, her {n} bölümde 1 elmas. En iyi: {best}",
+      "note": "Bulmaca ve sonsuz mod maceradaki ilerlemeni ve yıldızlarını değiştirmez; görev ve başarımlara sayılır.",
+      "puzzleSolved": "Günlük bulmaca çözüldü!",
+      "puzzleAlready": "Bugünün ödülü zaten alındı.",
+      "streak": "Seri: {n} gün",
+      "endlessCleared": "{n}. bölüm geçildi!",
+      "best": "En iyi tur: {n} bölüm",
+      "next": "Sıradaki bölüm",
+      "stop": "Bitir",
+      "endlessOver": "Sonsuz mod bitti",
+      "endlessResult": "Bu turda {n} bölüm geçtin. En iyi turun: {best} bölüm.",
+      "restart": "Yeniden başla",
+      "backAdventure": "Maceraya dön"
+    },
+    "event": {
+      "leftH": "{h} sa kaldı",
+      "leftM": "{n} dk kaldı",
+      "kind": {
+        "coins2x": "Etkinlik: bölüm altını {n} kat",
+        "bonus2x": "Etkinlik: bonus kelime altını {n} kat",
+        "quests2x": "Etkinlik: görev ödülleri {n} kat"
       }
     }
   }

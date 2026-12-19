@@ -586,5 +586,17 @@
         }
       ]
     }
-  ]
+  ],
+  "puzzleCoins": 100,
+  "puzzleDiamonds": 2,
+  "endlessCoins": 10,
+  "endlessDiamondsEvery": 5,
+  "endlessDiamonds": 1,
+  "weekendEvents": true,
+  "weekendKinds": [
+    "coins2x",
+    "bonus2x",
+    "quests2x"
+  ],
+  "events": []
 }

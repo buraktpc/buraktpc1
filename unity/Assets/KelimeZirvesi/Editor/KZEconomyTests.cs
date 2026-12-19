@@ -301,6 +301,60 @@ namespace KelimeZirvesi.EditorTools
                 Check(q.Data.dayQuests.Any(x => x.progress > 0), "level finish reaches the quests through RewardManager");
             }
 
+            // 11. daily puzzle, endless mode, events
+            {
+                var tue = new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.FromHours(3));
+                var s = new SaveStore(new MemoryStorage());
+                var w = new Wallet(s); var mm = new ModeManager(s, w, cfg) { Now = () => tue };
+                int lvl = mm.PuzzleLevel(120);
+                Check(lvl >= 1 && lvl <= 120 && lvl == new ModeManager(new SaveStore(new MemoryStorage()), w, cfg) { Now = () => tue }.PuzzleLevel(120), "puzzle level is the same for everyone on a day");
+                int c0 = w.Coins, g0 = w.Diamonds;
+                var p1 = mm.CompletePuzzle();
+                Check(p1.Count == 2 && w.Coins == c0 + cfg.puzzleCoins && w.Diamonds == g0 + cfg.puzzleDiamonds && mm.PuzzleSolvedToday && mm.PuzzleStreak == 1, "puzzle paid once, streak 1");
+                Check(mm.CompletePuzzle().Count == 0 && w.Coins == c0 + cfg.puzzleCoins, "second solve the same day pays nothing");
+                mm.Now = () => tue.AddDays(1); mm.CompletePuzzle();
+                Check(mm.PuzzleStreak == 2, "next day continues the streak");
+                mm.Now = () => tue.AddDays(4);
+                Check(mm.PuzzleStreak == 0, "a missed day breaks the streak");
+                Check(s.Data.stars[Lang.tr].Count == 0, "puzzle leaves adventure stars alone");
+                // endless
+                var rng = new System.Random(1); int last = 0; bool distinct = true;
+                for (int i = 0; i < 50; i++) { int n = mm.EndlessLevel(rng, 120, last); if (n == last || n < 1 || n > 120) distinct = false; last = n; }
+                Check(distinct, "endless never repeats the previous level");
+                int e0 = w.Coins, d0 = w.Diamonds;
+                for (int i = 1; i <= cfg.endlessDiamondsEvery; i++) mm.EndlessCleared("run1", i);
+                Check(w.Coins == e0 + cfg.endlessCoins * cfg.endlessDiamondsEvery && w.Diamonds == d0 + cfg.endlessDiamonds, "endless pays gold per level and a diamond every N");
+                Check(mm.EndlessCleared("run1", 1).Count == 0 && s.Data.endlessBest == cfg.endlessDiamondsEvery, "an endless level is paid once; best run kept");
+                var copy = new SaveStore(new MemoryStorage()); copy.ImportCode(s.ExportCode());
+                Check(copy.Data.endlessBest == s.Data.endlessBest && copy.Data.puzzleStreak == s.Data.puzzleStreak, "modes survive save/load");
+                // mode levels count for quests but not for stars
+                var rm = new RewardManager(s, w, cfg); int got = 0; rm.Progress += (k, n) => { if (k == "levels") got += n; };
+                rm.ModeLevelComplete(3, 0, 5);
+                Check(got == 1 && s.Data.stars[Lang.tr].Count == 0, "mode level counts as a level, no stars");
+                // events
+                var em = new EventManager(cfg) { Now = () => tue };
+                Check(em.Active() == null && em.Multiplier("coins2x") == 1, "no event on a weekday");
+                var sat = new DateTimeOffset(2026, 3, 14, 10, 0, 0, TimeSpan.FromHours(3));
+                em.Now = () => sat; var ev = em.Active();
+                Check(ev != null && ev.multiplier == 2 && em.Multiplier(ev.kind) == 2 && ev.ends == new DateTimeOffset(2026, 3, 16, 0, 0, 0, TimeSpan.FromHours(3)), "weekend event runs Saturday to Monday 00:00");
+                em.Now = () => sat.AddDays(1);
+                Check(em.Active() != null && em.Active().kind == ev.kind, "same event on Sunday");
+                rm.Events = em; em.Now = () => sat;
+                var pre = rm.Preview(Lang.tr, 7, 1, 1);
+                int plain = cfg.FirstClearCoins(7);
+                Check(pre.lines.First(l => l.id == "level").amount == (ev.kind == "coins2x" ? plain * 2 : plain), "level gold follows the event");
+                var dated = EconomyConfig.FromJson("{\"events\":[{\"id\":\"spring\",\"kind\":\"bonus2x\",\"multiplier\":3,\"from\":\"2026-03-10T00:00:00+03:00\",\"to\":\"2026-03-12T00:00:00+03:00\"}]}");
+                var em2 = new EventManager(dated) { Now = () => tue };
+                Check(em2.Active() != null && em2.Active().id == "spring" && em2.Multiplier("bonus2x") == 3, "dated event from the config");
+                // quest reward doubles during a quests2x event
+                var qs = new SaveStore(new MemoryStorage()); var qw = new Wallet(qs);
+                var qcfg = EconomyConfig.FromJson("{\"weekendKinds\":[\"quests2x\"]}");
+                var qm = new QuestManager(qs, qw, qcfg, null) { Now = () => sat, Events = new EventManager(qcfg) { Now = () => sat } };
+                qm.Roll(); var q = qs.Data.dayQuests[0]; qm.Report(q.kind, q.target);
+                int before = qw.Read(q.item);
+                Check(qm.Claim(false, 0) && qw.Read(q.item) == before + q.reward * 2 && qm.LastPaid == q.reward * 2, "quest reward doubled by the event");
+            }
+
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";
             if (fails.Count == 0) Debug.Log(msg); else Debug.LogError(msg);
             return msg;

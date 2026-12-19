@@ -33,6 +33,8 @@ namespace KelimeZirvesi.Core
         public string questDay = "", questWeek = "";
         public List<QuestState> dayQuests = new List<QuestState>(), weekQuests = new List<QuestState>();
         public Stats stats = new Stats();
+        /// Play modes (ModeManager): daily puzzle streak and the best endless run.
+        public string puzzleLast = ""; public int puzzleStreak, puzzlesSolved, endlessBest;
         public List<string> achievements = new List<string>();
         public Dictionary<Lang, List<string>> collection = TextUtil.Langs.ToDictionary(l => l, l => new List<string>());
         public List<string> chests = new List<string>();
@@ -59,6 +61,7 @@ namespace KelimeZirvesi.Core
                 ["settings"] = new Dictionary<string, object> { ["music"] = settings.music, ["sfx"] = settings.sfx, ["vibration"] = settings.vibration, ["quality"] = settings.quality },
                 ["daily"] = new Dictionary<string, object> { ["date"] = dailyDate, ["quests"] = quests.Select(q => (object)new Dictionary<string, object> {
                     ["kind"] = q.kind, ["target"] = q.target, ["reward"] = q.reward, ["progress"] = q.progress, ["claimed"] = q.claimed }).ToList() },
+                ["modes"] = new Dictionary<string, object> { ["puzzleLast"] = puzzleLast, ["puzzleStreak"] = puzzleStreak, ["puzzlesSolved"] = puzzlesSolved, ["endlessBest"] = endlessBest },
                 ["quests2"] = new Dictionary<string, object> { ["day"] = questDay, ["week"] = questWeek, ["daily"] = QuestList(dayQuests), ["weekly"] = QuestList(weekQuests) },
                 ["login"] = new Dictionary<string, object> { ["last"] = login.last, ["streak"] = login.streak, ["claimedDate"] = login.claimedDate, ["day"] = login.day, ["lastSeen"] = login.lastSeen },
                 ["stats"] = new Dictionary<string, object> {
@@ -109,6 +112,12 @@ namespace KelimeZirvesi.Core
                 s.dailyDate = get(daily, "date", s.dailyDate);
                 s.quests = ql.OfType<Dictionary<string, object>>().Select(q => new QuestState {
                     kind = get(q, "kind", "words"), target = get(q, "target", 1), reward = get(q, "reward", 0), progress = get(q, "progress", 0), claimed = get(q, "claimed", false) }).ToList();
+            }
+            var md = obj(r, "modes");
+            if (md != null)
+            {
+                s.puzzleLast = get(md, "puzzleLast", ""); s.puzzleStreak = Math.Max(0, get(md, "puzzleStreak", 0));
+                s.puzzlesSolved = Math.Max(0, get(md, "puzzlesSolved", 0)); s.endlessBest = Math.Max(0, get(md, "endlessBest", 0));
             }
             var q2 = obj(r, "quests2");
             if (q2 != null)
