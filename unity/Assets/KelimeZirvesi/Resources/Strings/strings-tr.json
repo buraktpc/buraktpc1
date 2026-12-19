@@ -337,6 +337,33 @@
         "cos_wheel_ruby": "Yakut",
         "cos_wheel_night": "Gece"
       }
+    },
+    "profile": {
+      "title": "Profil",
+      "levels": "Biten bölüm",
+      "words": "Bulunan kelime",
+      "stars3": "Üç yıldız",
+      "bonus": "Bonus kelime",
+      "nohint": "İpucusuz bölüm",
+      "streak": "En uzun giriş serisi",
+      "coinsEarned": "Kazanılan altın",
+      "time": "Oyun süresi",
+      "hours": "{h} sa {m} dk",
+      "minutes": "{n} dk"
+    },
+    "ach": {
+      "title": "Başarımlar",
+      "stat": {
+        "levels": "{n} bölüm bitir",
+        "words": "{n} kelime bul",
+        "stars3": "{n} bölümü üç yıldızla bitir",
+        "bonus": "{n} bonus kelime bul",
+        "nohint": "{n} bölümü ipucusuz bitir",
+        "hints": "{n} ipucu kullan",
+        "streak": "{n} gün üst üste gir",
+        "chests": "{n} sandık aç",
+        "looks": "{n} görünüm satın al"
+      }
     }
   }
 }

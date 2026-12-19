@@ -11,7 +11,7 @@ namespace KelimeZirvesi.Core
     [Serializable]
     public class Stats
     {
-        public int wordsFound, levelsCompleted, bonusWords, hintsUsed, mistakes, perfectLevels, itemsBought, bestStreak, noHintLevels;
+        public int wordsFound, levelsCompleted, bonusWords, hintsUsed, mistakes, perfectLevels, itemsBought, bestStreak, noHintLevels, chestsOpened;
         public long coinsEarned, diamondsEarned;
         public double playSeconds;
     }

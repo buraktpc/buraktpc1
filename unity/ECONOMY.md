@@ -1,7 +1,7 @@
 # Kelime Zirvesi: ekonomi, ödül ve mağaza planı
 
-Durum: **1–7 ve 9. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza, 7 günlük giriş takvimi, günlük ve haftalık görevler, sandıklar, görünümler).
-Sistem 8 (gerçek satın alma, Unity IAP) Google Play Console ürünlerini bekliyor. Sıradaki sistem 10: etkinlikler, başarımlar ve profil.
+Durum: **1–7, 9 ve 10a sistemleri bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza, 7 günlük giriş takvimi, günlük ve haftalık görevler, sandıklar, görünümler, başarımlar ve profil).
+Sistem 8 (gerçek satın alma, Unity IAP) Google Play Console ürünlerini bekliyor. Sıradaki 10b: günlük bulmaca, sonsuz mod, etkinlikler.
 
 ## Teknik analiz (mevcut proje)
 
@@ -150,13 +150,27 @@ Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oyna
    - Liste, fiyatlar ve renkler `economy.json` içinde (`cosmetics`). Her kategoride ücretsiz bir varsayılan olmak zorunda.
    - Fiyatlar benim önerim; gerçek parayla kozmetik satışı yok.
 
+10a. **Başarımlar ve profil:**
+   - Çarkın sağ üstündeki kupa düğmesi profili açar. Rozet, alınmayı bekleyen başarım sayısını gösterir.
+   - Profil: biten bölüm, bulunan kelime, üç yıldız, bonus kelime, ipucusuz bölüm, en uzun giriş serisi,
+     kazanılan altın ve oyun süresi.
+   - 8 kademeli başarım (bölüm, kelime, üç yıldız, bonus kelime, ipucusuz bölüm, giriş serisi, sandık açma,
+     görünüm alma). Her başarımın 2–4 kademesi var. İlk kademeler altın, sonrakiler 5–30 elmas verir.
+   - İlerleme doğrudan kayıttaki istatistiklerden okunur, ayrıca sayılmaz. Kademeler sırayla ve birer kez
+     ödenir (`ach:<id>:<kademe>`). Birden fazla kademeye birden ulaşılırsa sırayla alınır.
+   - Sandık açma sayısı bu sürümle tutulmaya başladı; önceden açılan sandıklar sayılmaz.
+   - Liste ve ödüller `economy.json` içinde (`achievements`).
+   - **Düzeltme:** görev yöneticisi ödül yöneticisinden önce kuruluyordu; gerçek oyunda görev ilerlemesi sayılmıyordu.
+     Sıra düzeltildi, bunu yakalayan bir test eklendi.
+
 **Test:**
-- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 90/90 geçti.
+- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 97/97 geçti.
   - Çift ödül yok, eksi bakiye yok, ücretsiz ipucu önce kullanılıyor.
   - Kilometre taşları doğru veriliyor.
   - Kayıt yeniden açılınca bakiye, ipucu, anahtar ve işlem kaydı korunuyor; bozuk kayıt yedekten dönüyor.
   - Büyüteç 3 basamakta birer harf açıyor; çekiç aynı basamağı iki kez çözmüyor; pusula çarktaki harfi buluyor.
   - Mağaza: yetmeyen bakiyede hiçbir şey değişmiyor, ödeme ve ürün birlikte kaydediliyor.
+  - Başarımlar: kademeler sırayla ve bir kez ödeniyor, kayıttan geri geliyor, açılan sandık sayılıyor; bölüm bitişi görevlere ulaşıyor.
   - Görünümler: ücretsiz varsayılan giyili, parası yetmeyen alamıyor, tek kez ödeniyor, sahip olunmayan giyilemiyor, kayıttan geri geliyor.
   - Sandıklar: olasılıklar %100'e eşit, sandık yoksa açılmıyor, açılan sandık tekrar açılmıyor, 400 açılışta miktarlar aralıkta ve her ödül çıkabiliyor.
   - Görevler: bitmeyen görev alınamıyor, alınan görev ikinci kez ödenmiyor, gün ve hafta değişince yenileniyor, saat geri alınınca geri dönmüyor.
@@ -166,6 +180,7 @@ Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oyna
 - Play modunda takvim kendiliğinden açıldı, 1. günün 150 altını toplandı.
 - Play modunda biten bir günlük görevin 20 altını alındı, haftalık sekmesi elmas ödüllerini gösterdi.
 - Play modunda gümüş, altın ve bronz sandık açıldı; olasılık penceresi gösterildi, ödüller HUD'a uçtu.
+- Play modunda bir bölüm bitişi görevleri ilerletti; profil açıldı, "1 görünüm al" başarımının 50 altını alındı.
 - Play modunda Okyanus kıyafeti 900 altına, Gece çarkı 35 elmasa alındı; tırmanıcı ve çark renk değiştirdi.
 
 ## Sıradaki sistemler ve gerekenler
@@ -176,7 +191,7 @@ Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oyna
    - Fiyatlar mağazadan okunacak, kodda fiyat olmayacak.
    - Makbuz doğrulama (yerel + isteğe bağlı sunucu), bekleyen/başarısız/iade durumları, restore purchases.
    - Ürün, mağaza onayı gelmeden verilmeyecek. İşlem kimliğiyle çift verilme engellenecek.
-10. **Etkinlikler, başarımlar, profil, günlük bulmaca, sonsuz mod.** Liderlik tablosu için çevrimiçi servis gerekir
+10b. **Günlük bulmaca, sonsuz mod, etkinlikler.** Liderlik tablosu için çevrimiçi servis gerekir
     (UGS Leaderboards); o kurulmadan yalnızca yerel rekor gösterilecek.
 11. **Reklam:** ödüllü reklam isteğe bağlı olacak. Geçiş reklamı yalnızca doğal aralarda ve sınırlı sıklıkta gösterilecek.
     **Reklam SDK'sı ve reklam hesabı gerekiyor.** O gelene kadar reklam düğmesi gösterilmeyecek.

@@ -64,7 +64,7 @@ namespace KelimeZirvesi.Core
                 ["stats"] = new Dictionary<string, object> {
                     ["wordsFound"] = stats.wordsFound, ["levelsCompleted"] = stats.levelsCompleted, ["bonusWords"] = stats.bonusWords, ["hintsUsed"] = stats.hintsUsed,
                     ["mistakes"] = stats.mistakes, ["perfectLevels"] = stats.perfectLevels, ["playSeconds"] = stats.playSeconds, ["itemsBought"] = stats.itemsBought, ["bestStreak"] = stats.bestStreak,
-                    ["noHintLevels"] = stats.noHintLevels, ["coinsEarned"] = stats.coinsEarned, ["diamondsEarned"] = stats.diamondsEarned },
+                    ["noHintLevels"] = stats.noHintLevels, ["chestsOpened"] = stats.chestsOpened, ["coinsEarned"] = stats.coinsEarned, ["diamondsEarned"] = stats.diamondsEarned },
                 ["achievements"] = achievements,
                 ["collection"] = collection.ToDictionary(k => k.Key.ToString(), k => (object)k.Value),
                 ["chests"] = chests, ["tutorialSeen"] = tutorialSeen,
@@ -128,7 +128,7 @@ namespace KelimeZirvesi.Core
             s.stats = new Stats {
                 wordsFound = get(sx, "wordsFound", 0), levelsCompleted = get(sx, "levelsCompleted", 0), bonusWords = get(sx, "bonusWords", 0), hintsUsed = get(sx, "hintsUsed", 0),
                 mistakes = get(sx, "mistakes", 0), perfectLevels = get(sx, "perfectLevels", 0), playSeconds = get(sx, "playSeconds", 0.0), itemsBought = get(sx, "itemsBought", 0), bestStreak = get(sx, "bestStreak", 0),
-                noHintLevels = get(sx, "noHintLevels", 0), coinsEarned = get(sx, "coinsEarned", 0L), diamondsEarned = get(sx, "diamondsEarned", 0L) };
+                chestsOpened = get(sx, "chestsOpened", 0), noHintLevels = get(sx, "noHintLevels", 0), coinsEarned = get(sx, "coinsEarned", 0L), diamondsEarned = get(sx, "diamondsEarned", 0L) };
             s.achievements = strs(r.TryGetValue("achievements", out var av) ? av : null) ?? s.achievements;
             foreach (var kv in obj(r, "collection") ?? new Dictionary<string, object>())
                 if (TextUtil.TryParse(kv.Key, out var l)) s.collection[l] = strs(kv.Value) ?? new List<string>();

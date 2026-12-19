@@ -337,6 +337,33 @@
         "cos_wheel_ruby": "Ruby",
         "cos_wheel_night": "Night"
       }
+    },
+    "profile": {
+      "title": "Profile",
+      "levels": "Levels done",
+      "words": "Words found",
+      "stars3": "Three stars",
+      "bonus": "Bonus words",
+      "nohint": "No-hint levels",
+      "streak": "Longest login streak",
+      "coinsEarned": "Gold earned",
+      "time": "Play time",
+      "hours": "{h} h {m} min",
+      "minutes": "{n} min"
+    },
+    "ach": {
+      "title": "Achievements",
+      "stat": {
+        "levels": "Finish {n} levels",
+        "words": "Find {n} words",
+        "stars3": "Get three stars on {n} levels",
+        "bonus": "Find {n} bonus words",
+        "nohint": "Finish {n} levels without hints",
+        "hints": "Use {n} hints",
+        "streak": "Log in {n} days in a row",
+        "chests": "Open {n} chests",
+        "looks": "Buy {n} looks"
+      }
     }
   }
 }

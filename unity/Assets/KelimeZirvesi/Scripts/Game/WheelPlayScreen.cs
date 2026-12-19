@@ -57,6 +57,8 @@ namespace KelimeZirvesi.Game
         Label title, hearts, preview, toast, coinLabel, gemLabel, hintCount;
         VisualElement ladder, overlay, previewBox, coinPill, gemPill, hintBadge, hintPrice, hintTray, questBadge;
         Label questCount;
+        VisualElement trophyBadge;
+        Label trophyCount;
         readonly List<List<Label>> cells = new List<List<Label>>();
         readonly System.Random rng = new System.Random();
         float toastUntil;
@@ -76,6 +78,7 @@ namespace KelimeZirvesi.Game
             eco.Wallet.Changed += OnWalletChanged;
             eco.Quests.Changed += RefreshQuestBadge;
             eco.Cosmetics.Changed += OnCosmeticChanged;
+            eco.Achievements.Changed += RefreshTrophyBadge;
             if (stage != null)
             {
                 stage.ClimbStep += () => { if (climbClips != null && climbClips.Length > 0) Play(climbClips[rng.Next(climbClips.Length)], 0.45f); };
@@ -91,7 +94,7 @@ namespace KelimeZirvesi.Game
             if (eco.Daily.Status() == LoginStatus.Available) StartCoroutine(ShowDailySoon());
         }
 
-        void OnDestroy() { if (eco != null) { eco.Wallet.Changed -= OnWalletChanged; eco.Quests.Changed -= RefreshQuestBadge; eco.Cosmetics.Changed -= OnCosmeticChanged; } }
+        void OnDestroy() { if (eco != null) { eco.Wallet.Changed -= OnWalletChanged; eco.Quests.Changed -= RefreshQuestBadge; eco.Cosmetics.Changed -= OnCosmeticChanged; eco.Achievements.Changed -= RefreshTrophyBadge; } }
 
         void Update()
         {
@@ -174,6 +177,7 @@ namespace KelimeZirvesi.Game
             top.Add(toast);
             c.Add(top);
             top.Add(QuestButton());
+            top.Add(TrophyButton());
 
             var row = new VisualElement();
             row.style.flexGrow = 1;
@@ -330,6 +334,7 @@ namespace KelimeZirvesi.Game
             RefreshWallet(false);
             RefreshHud();
             RefreshQuestBadge();
+            RefreshTrophyBadge();
             ApplyCosmetics();
         }
 
@@ -836,8 +841,127 @@ namespace KelimeZirvesi.Game
                 holdHud = false;
                 RefreshWallet(false);
                 RefreshQuestBadge();
+                RefreshTrophyBadge();
             });
             refill();
+        }
+
+        // ---------------- profile and achievements ----------------
+
+        VisualElement TrophyButton()
+        {
+            var b = new VisualElement().Image("round_blue");
+            b.name = "trophyButton";
+            b.style.position = Position.Absolute;
+            b.style.right = 34; b.style.top = 4;
+            b.style.width = b.style.height = 112;
+            b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
+            b.style.paddingBottom = 8;
+            b.Add(Ui.Icon("trophy", 76));
+            trophyBadge = new VisualElement().Image("badge");
+            trophyBadge.style.position = Position.Absolute;
+            trophyBadge.style.width = trophyBadge.style.height = 50;
+            trophyBadge.style.left = -8; trophyBadge.style.top = -8;
+            trophyBadge.style.justifyContent = Justify.Center;
+            trophyCount = Ui.Text("0", 28, Color.white, 3, BadDark);
+            trophyBadge.Add(trophyCount);
+            trophyBadge.pickingMode = PickingMode.Ignore;
+            b.Add(trophyBadge);
+            b.AddManipulator(new Clickable(() => { Ui.Press(b); ShowProfile(); }));
+            return b;
+        }
+
+        void RefreshTrophyBadge()
+        {
+            if (trophyBadge == null || eco == null) return;
+            int n = eco.Achievements.Claimable;
+            trophyBadge.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            trophyCount.text = n.ToString();
+        }
+
+        /// The player's profile: lifetime stats, then the achievements with their tiers.
+        void ShowProfile()
+        {
+            if (game != null && (game.Complete || game.Failed)) return;
+            if (overlay.style.display == DisplayStyle.Flex && holdHud) return;
+            CloseHintTray();
+            wheel.ClearSelection();
+            overlay.Clear();
+            var card = Card(Strings.Get("eco.profile.title"), 980);
+            var body = card[0];
+            body.style.paddingLeft = body.style.paddingRight = 30;
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.maxHeight = 1150;
+            scroll.style.width = Length.Percent(100);
+            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            body.Add(scroll);
+            Action fill = null;
+            fill = () =>
+            {
+                scroll.Clear();
+                var st = eco.Store.Data.stats;
+                var grid = new VisualElement();
+                grid.style.flexDirection = FlexDirection.Row;
+                grid.style.flexWrap = Wrap.Wrap;
+                grid.style.justifyContent = Justify.SpaceBetween;
+                var tspan = TimeSpan.FromSeconds(st.playSeconds);
+                string time = tspan.TotalHours >= 1
+                    ? Strings.Get("eco.profile.hours").Replace("{h}", ((int)tspan.TotalHours).ToString()).Replace("{m}", tspan.Minutes.ToString())
+                    : Strings.Fmt("eco.profile.minutes", Math.Max(0, tspan.Minutes));
+                var cells = new (string icon, string label, string value)[]
+                {
+                    ("trophy", Strings.Get("eco.profile.levels"), st.levelsCompleted.ToString("N0")),
+                    ("quest", Strings.Get("eco.profile.words"), st.wordsFound.ToString("N0")),
+                    ("star_on", Strings.Get("eco.profile.stars3"), st.perfectLevels.ToString("N0")),
+                    ("gem", Strings.Get("eco.profile.bonus"), st.bonusWords.ToString("N0")),
+                    ("hint_bulb", Strings.Get("eco.profile.nohint"), st.noHintLevels.ToString("N0")),
+                    ("chest", Strings.Get("eco.profile.streak"), st.bestStreak.ToString("N0")),
+                    ("coin", Strings.Get("eco.profile.coinsEarned"), st.coinsEarned.ToString("N0")),
+                    ("heart", Strings.Get("eco.profile.time"), time),
+                };
+                foreach (var cdef in cells)
+                {
+                    var cell = new VisualElement().Skin("pill_white", 96);
+                    cell.style.width = 440; cell.style.height = 96;
+                    cell.style.marginBottom = 12;
+                    cell.style.flexDirection = FlexDirection.Row;
+                    cell.style.alignItems = Align.Center;
+                    cell.style.paddingLeft = 14; cell.style.paddingRight = 22; cell.style.paddingBottom = 8;
+                    cell.Add(Ui.Icon(cdef.icon, 58));
+                    var lab = Ui.Text(cdef.label, 28, new Color(0.45f, 0.3f, 0.2f));
+                    lab.style.flexGrow = 1; lab.style.flexShrink = 1;
+                    lab.style.marginLeft = 10;
+                    lab.style.unityTextAlign = TextAnchor.MiddleLeft;
+                    lab.style.whiteSpace = WhiteSpace.Normal;
+                    cell.Add(lab);
+                    cell.Add(Ui.Text(cdef.value, 38, Ui.Ink));
+                    grid.Add(cell);
+                }
+                scroll.Add(grid);
+                scroll.Add(ShopHeading(Strings.Get("eco.ach.title")));
+                // claimable first, then unfinished, then fully done
+                var order = eco.Achievements.All.OrderBy(a => eco.Achievements.CanClaim(a) ? 0 : eco.Achievements.NextTier(a) >= 0 ? 1 : 2);
+                foreach (var a in order)
+                {
+                    var ach = a;
+                    int tier = eco.Achievements.NextTier(ach);
+                    bool done = tier < 0;
+                    var t = ach.tiers[done ? ach.tiers.Count - 1 : tier];
+                    long value = eco.Achievements.Value(ach.stat);
+                    string title = Strings.Fmt("eco.ach.stat." + ach.stat, t.target.ToString("N0"))
+                                   + "  (" + (done ? ach.tiers.Count : tier + 1) + "/" + ach.tiers.Count + ")";
+                    scroll.Add(QuestRow(title, (int)Math.Min(value, int.MaxValue), t.target, t.item, t.amount, done, from =>
+                    {
+                        var paid = eco.Achievements.Claim(ach.id);
+                        if (paid != null) QuestPaid(from, paid.item, paid.amount, fill);
+                    }));
+                }
+            };
+            fill();
+            var close = Ui.Button(Strings.Get("eco.shop.close"), "btn_orange", () => { if (!holdHud) CloseOverlay(); }, 420, 110);
+            close.style.marginTop = 18;
+            body.Add(close);
+            OpenOverlay(card);
         }
 
         // ---------------- cosmetics ----------------

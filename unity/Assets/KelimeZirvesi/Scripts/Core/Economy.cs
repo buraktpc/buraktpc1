@@ -17,6 +17,11 @@ namespace KelimeZirvesi.Core
 
     public class HintPrice { public int coins, diamonds; }
 
+    /// One step of an achievement: reach `target` of the stat, get `amount` of `item`.
+    public class AchievementTier { public int target; public string item = "coins"; public int amount; }
+    /// An achievement: a stat and its tiers, in rising order.
+    public class AchievementDef2 { public string id, stat; public List<AchievementTier> tiers = new List<AchievementTier>(); }
+
     /// A cosmetic: an outfit, backpack or wheel theme. Free ones (both prices 0) are owned from the
     /// start; others cost gold or diamonds (a price of 0 means "not sold for that currency").
     public class CosmeticDef
@@ -113,6 +118,21 @@ namespace KelimeZirvesi.Core
         };
         /// Extra reward for finishing all three daily quests.
         public string dailyAllItem = "diamonds"; public int dailyAllAmount = 3;
+
+        /// Achievements: tiers of a stat; each tier is claimed once (key "ach:<id>:<tier>").
+        public List<AchievementDef2> achievements = new List<AchievementDef2>
+        {
+            A("levels", "levels", (10, "coins", 50), (50, "diamonds", 5), (150, "diamonds", 15), (300, "diamonds", 30)),
+            A("words", "words", (100, "coins", 50), (500, "diamonds", 5), (2000, "diamonds", 20)),
+            A("stars3", "stars3", (5, "coins", 50), (25, "diamonds", 5), (100, "diamonds", 20)),
+            A("bonus", "bonus", (10, "coins", 40), (50, "diamonds", 5), (200, "diamonds", 15)),
+            A("nohint", "nohint", (5, "coins", 50), (30, "diamonds", 5), (100, "diamonds", 15)),
+            A("streak", "streak", (3, "coins", 50), (7, "diamonds", 10)),
+            A("chests", "chests", (1, "coins", 30), (10, "diamonds", 5), (50, "diamonds", 15)),
+            A("looks", "looks", (1, "coins", 50), (5, "diamonds", 10)),
+        };
+        static AchievementDef2 A(string id, string stat, params (int target, string item, int amount)[] tiers) =>
+            new AchievementDef2 { id = id, stat = stat, tiers = tiers.Select(t => new AchievementTier { target = t.target, item = t.item, amount = t.amount }).ToList() };
 
         /// The cosmetics sold in the shop. The first free one of each category is the default.
         public List<CosmeticDef> cosmetics = new List<CosmeticDef>
@@ -233,6 +253,33 @@ namespace KelimeZirvesi.Core
                         }
                         catch { }
                 return list.Count >= 3 && list.All(x => x.kind != null && x.target > 0 && x.amount > 0) && list.Select(x => x.kind).Distinct().Count() >= 3 ? list : d;
+            }
+            if (r.TryGetValue("achievements", out var acv) && acv is List<object> acl)
+            {
+                var list = new List<AchievementDef2>();
+                foreach (var o in acl)
+                    if (o is Dictionary<string, object> ad && ad.TryGetValue("id", out var idv) && idv is string aid
+                        && ad.TryGetValue("stat", out var stv) && stv is string stat && AchievementManager.Stats.Contains(stat)
+                        && ad.TryGetValue("tiers", out var tv) && tv is List<object> tl)
+                    {
+                        var def = new AchievementDef2 { id = aid, stat = stat };
+                        foreach (var t in tl)
+                            if (t is Dictionary<string, object> td)
+                                try
+                                {
+                                    def.tiers.Add(new AchievementTier
+                                    {
+                                        target = Convert.ToInt32(td["target"], CultureInfo.InvariantCulture),
+                                        item = td.TryGetValue("item", out var iv) && iv is string it ? it : "coins",
+                                        amount = Convert.ToInt32(td["amount"], CultureInfo.InvariantCulture),
+                                    });
+                                }
+                                catch { }
+                        bool rising = def.tiers.Count > 0 && def.tiers.All(t => t.target > 0 && t.amount > 0)
+                                      && def.tiers.Zip(def.tiers.Skip(1), (x, y) => x.target < y.target).All(b => b);
+                        if (rising) list.Add(def);
+                    }
+                if (list.Count > 0 && list.Select(x => x.id).Distinct().Count() == list.Count) c.achievements = list;
             }
             if (r.TryGetValue("cosmetics", out var cov) && cov is List<object> col)
             {
@@ -670,6 +717,7 @@ namespace KelimeZirvesi.Core
             if (!wallet.Trade("chest:" + k, Wallet.ChestItem(k), 1, prizes.ToArray())) return null;
             store.Update(d =>
             {
+                d.stats.chestsOpened++;
                 foreach (var (item, amount) in prizes)
                 {
                     if (item == "coins") d.stats.coinsEarned += amount;
@@ -734,6 +782,65 @@ namespace KelimeZirvesi.Core
             Changed?.Invoke(c.cat);
             return true;
         }
+    }
+
+    /// Achievements: tiered goals on the player's lifetime stats. Progress comes straight from
+    /// SaveData.stats, so nothing is counted twice; each tier is paid once (Wallet.Grant key
+    /// "ach:<id>:<tier>") and tiers are claimed in order.
+    public class AchievementManager
+    {
+        public static readonly string[] Stats = { "levels", "words", "stars3", "bonus", "nohint", "hints", "streak", "chests", "looks" };
+        readonly SaveStore store;
+        readonly Wallet wallet;
+        readonly EconomyConfig config;
+        public event Action Changed;
+
+        public AchievementManager(SaveStore store, Wallet wallet, EconomyConfig config) { this.store = store; this.wallet = wallet; this.config = config; }
+
+        public IReadOnlyList<AchievementDef2> All => config.achievements;
+
+        public long Value(string stat)
+        {
+            var s = store.Data.stats;
+            switch (stat)
+            {
+                case "levels": return s.levelsCompleted;
+                case "words": return s.wordsFound;
+                case "stars3": return s.perfectLevels;
+                case "bonus": return s.bonusWords;
+                case "nohint": return s.noHintLevels;
+                case "hints": return s.hintsUsed;
+                case "streak": return s.bestStreak;
+                case "chests": return s.chestsOpened;
+                case "looks": return s.itemsBought;
+                default: return 0;
+            }
+        }
+
+        public static string Key(AchievementDef2 a, int tier) => "ach:" + a.id + ":" + tier;
+        /// How many tiers of `a` are already claimed.
+        public int ClaimedTiers(AchievementDef2 a) { int n = 0; while (n < a.tiers.Count && wallet.Granted(Key(a, n))) n++; return n; }
+        /// The next tier to claim (-1 when all are claimed).
+        public int NextTier(AchievementDef2 a) { int n = ClaimedTiers(a); return n < a.tiers.Count ? n : -1; }
+        public bool CanClaim(AchievementDef2 a) { int t = NextTier(a); return t >= 0 && Value(a.stat) >= a.tiers[t].target; }
+        public int Claimable => All.Count(CanClaim);
+
+        /// Claims the next tier of `id`. Returns the reward, or null when nothing can be claimed.
+        public AchievementTier Claim(string id)
+        {
+            var a = All.FirstOrDefault(x => x.id == id);
+            if (a == null || !CanClaim(a)) return null;
+            int t = NextTier(a);
+            var tier = a.tiers[t];
+            if (!wallet.Grant(Key(a, t), "achievement", (tier.item, tier.amount))) return null;
+            if (tier.item == "coins" || tier.item == "diamonds")
+                store.Update(d => { if (tier.item == "coins") d.stats.coinsEarned += tier.amount; else d.stats.diamondsEarned += tier.amount; });
+            Changed?.Invoke();
+            return tier;
+        }
+
+        /// Call after stats change so badges can refresh.
+        public void Touch() => Changed?.Invoke();
     }
 
     public enum LoginStatus { Available, Claimed, ClockBack }

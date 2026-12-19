@@ -273,6 +273,34 @@ namespace KelimeZirvesi.EditorTools
                 Check(live.cosmetics.Count == cfg.cosmetics.Count, "economy.json cosmetics load");
             }
 
+            // 10. achievements: progress from stats, tiers in order, paid once; quest wiring
+            {
+                var s = new SaveStore(new MemoryStorage());
+                var w = new Wallet(s); var am = new AchievementManager(s, w, cfg);
+                var lv = am.All.First(a => a.id == "levels");
+                Check(am.Claimable == 0 && am.Claim("levels") == null, "nothing to claim at the start");
+                s.Update(d => d.stats.levelsCompleted = lv.tiers[1].target);   // two tiers reached at once
+                int c0 = w.Coins, g0 = w.Diamonds;
+                var t1 = am.Claim("levels");
+                Check(t1 != null && t1.target == lv.tiers[0].target && w.Coins == c0 + lv.tiers[0].amount, "first tier paid first");
+                var t2 = am.Claim("levels");
+                Check(t2 != null && t2.target == lv.tiers[1].target && w.Diamonds == g0 + lv.tiers[1].amount, "second tier paid next");
+                Check(am.Claim("levels") == null && am.NextTier(lv) == 2, "third tier waits for its target");
+                var copy = new SaveStore(new MemoryStorage()); copy.ImportCode(s.ExportCode());
+                var am2 = new AchievementManager(copy, new Wallet(copy), cfg);
+                Check(am2.Claim("levels") == null && am2.ClaimedTiers(lv) == 2, "claimed tiers survive save/load, not paid again");
+                // chest opening counts
+                w.Grant(null, "test", (Wallet.ChestItem(ChestKind.bronze), 1));
+                new ChestManager(s, w, cfg).Open(ChestKind.bronze);
+                Check(am.Value("chests") == 1 && am.CanClaim(am.All.First(a => a.id == "chests")), "an opened chest counts for the chest achievement");
+                // rewards built before quests: a finished level moves the quests (the real service order)
+                var q = new SaveStore(new MemoryStorage()); var qw = new Wallet(q);
+                var rm = new RewardManager(q, qw, cfg); var qm = new QuestManager(q, qw, cfg, rm);
+                qm.Roll();
+                rm.LevelComplete(Lang.tr, 1, 3, 0, 4, "t");
+                Check(q.Data.dayQuests.Any(x => x.progress > 0), "level finish reaches the quests through RewardManager");
+            }
+
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";
             if (fails.Count == 0) Debug.Log(msg); else Debug.LogError(msg);
             return msg;

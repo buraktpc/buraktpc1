@@ -421,5 +421,170 @@
       "color": "#a9b4ff",
       "color2": "#3b3f8f"
     }
+  ],
+  "achievements": [
+    {
+      "id": "levels",
+      "stat": "levels",
+      "tiers": [
+        {
+          "target": 10,
+          "item": "coins",
+          "amount": 50
+        },
+        {
+          "target": 50,
+          "item": "diamonds",
+          "amount": 5
+        },
+        {
+          "target": 150,
+          "item": "diamonds",
+          "amount": 15
+        },
+        {
+          "target": 300,
+          "item": "diamonds",
+          "amount": 30
+        }
+      ]
+    },
+    {
+      "id": "words",
+      "stat": "words",
+      "tiers": [
+        {
+          "target": 100,
+          "item": "coins",
+          "amount": 50
+        },
+        {
+          "target": 500,
+          "item": "diamonds",
+          "amount": 5
+        },
+        {
+          "target": 2000,
+          "item": "diamonds",
+          "amount": 20
+        }
+      ]
+    },
+    {
+      "id": "stars3",
+      "stat": "stars3",
+      "tiers": [
+        {
+          "target": 5,
+          "item": "coins",
+          "amount": 50
+        },
+        {
+          "target": 25,
+          "item": "diamonds",
+          "amount": 5
+        },
+        {
+          "target": 100,
+          "item": "diamonds",
+          "amount": 20
+        }
+      ]
+    },
+    {
+      "id": "bonus",
+      "stat": "bonus",
+      "tiers": [
+        {
+          "target": 10,
+          "item": "coins",
+          "amount": 40
+        },
+        {
+          "target": 50,
+          "item": "diamonds",
+          "amount": 5
+        },
+        {
+          "target": 200,
+          "item": "diamonds",
+          "amount": 15
+        }
+      ]
+    },
+    {
+      "id": "nohint",
+      "stat": "nohint",
+      "tiers": [
+        {
+          "target": 5,
+          "item": "coins",
+          "amount": 50
+        },
+        {
+          "target": 30,
+          "item": "diamonds",
+          "amount": 5
+        },
+        {
+          "target": 100,
+          "item": "diamonds",
+          "amount": 15
+        }
+      ]
+    },
+    {
+      "id": "streak",
+      "stat": "streak",
+      "tiers": [
+        {
+          "target": 3,
+          "item": "coins",
+          "amount": 50
+        },
+        {
+          "target": 7,
+          "item": "diamonds",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "id": "chests",
+      "stat": "chests",
+      "tiers": [
+        {
+          "target": 1,
+          "item": "coins",
+          "amount": 30
+        },
+        {
+          "target": 10,
+          "item": "diamonds",
+          "amount": 5
+        },
+        {
+          "target": 50,
+          "item": "diamonds",
+          "amount": 15
+        }
+      ]
+    },
+    {
+      "id": "looks",
+      "stat": "looks",
+      "tiers": [
+        {
+          "target": 1,
+          "item": "coins",
+          "amount": 50
+        },
+        {
+          "target": 5,
+          "item": "diamonds",
+          "amount": 10
+        }
+      ]
+    }
   ]
 }
