@@ -64,5 +64,31 @@
       "coins": 10000,
       "diamonds": 400
     }
-  ]
+  ],
+  "loginDays": [
+    {
+      "coins": 150
+    },
+    {
+      "hint:bulb": 1
+    },
+    {
+      "diamonds": 5
+    },
+    {
+      "coins": 250
+    },
+    {
+      "hint:magnifier": 1,
+      "hint:compass": 1
+    },
+    {
+      "diamonds": 10
+    },
+    {
+      "chest:gold": 1
+    }
+  ],
+  "loginResetOnMiss": false,
+  "clockToleranceMinutes": 10
 }

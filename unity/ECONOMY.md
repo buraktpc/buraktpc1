@@ -1,7 +1,7 @@
 # Kelime Zirvesi: ekonomi, ödül ve mağaza planı
 
-Durum: **1–4. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza).
-Sıradaki sistem 5: günlük giriş takvimi.
+Durum: **1–5. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza, 7 günlük giriş takvimi).
+Sıradaki sistem 6: günlük ve haftalık görevler.
 
 ## Teknik analiz (mevcut proje)
 
@@ -29,7 +29,7 @@ Sıradaki sistem 5: günlük giriş takvimi.
 | BoosterManager | 4 ipucu (ampul, büyüteç, çekiç, pusula) + ücretsiz karıştır, `HintInventory` + `LadderGame` | bitti |
 | ShopManager | `Core/Economy.cs` → `Shop` (elmasla altın, altın/elmasla ipucu) | bitti |
 | IAPManager | Unity IAP (`com.unity.purchasing`) | sistem 8 |
-| DailyRewardManager | mevcut `Progression` giriş takvimi + yeni 7 günlük ödül listesi | sistem 5 |
+| DailyRewardManager | `Core/Economy.cs` → `DailyRewardManager` | bitti |
 | DailyQuestManager, WeeklyQuestManager | mevcut günlük görevler + haftalık havuz | sistem 6 |
 | ChestManager | sandıklar envanterde birikiyor (`chest:silver`, `chest:gold`) | sistem 7 (açma ekranı) |
 | CharacterInventory | mevcut `Catalog` + Climber giydirme | sistem 9 |
@@ -64,7 +64,7 @@ Sıradaki sistem 5: günlük giriş takvimi.
 | Her 5 bölüm | 3 elmas + 1 büyüteç |
 | Her 10 bölüm | 1 gümüş sandık + 1 çekiç |
 | Her 25 bölüm | 10 elmas + 1 altın sandık (o bölümde 5'lik elmas ayrıca verilmez) |
-| Günlük giriş | 150 altın (sistem 5) |
+| Günlük giriş (7 gün) | 150 altın · 1 ampul · 5 elmas · 250 altın · büyüteç + pusula · 10 elmas · altın sandık |
 | İpucu fiyatı | ampul 25 altın / 2 elmas, büyüteç 60/5, çekiç 90/8, pusula 15/1, karıştır ücretsiz |
 | Altın paketi (elmasla) | 500 = 25, 1.500 = 70, 4.000 = 170, 10.000 = 400 elmas |
 | Yeni oyuncu | 100 altın, 5 elmas, 3 ampul |
@@ -99,21 +99,29 @@ Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oyna
      Ödeme ve alınan ürün tek kayıtta birlikte yazılır (`Wallet.Exchange`): ya ikisi olur ya hiçbiri.
    - Mağazadaki "Elmas paketleri" bölümü yalnızca bilgi verir: gerçek parayla satın alma bağlı değil, düğme yok.
 
+5. **7 günlük giriş takvimi:**
+   - Günün karesi hazırsa oyun açılınca takvim kendiliğinden gelir. Mağazanın en üstündeki "Ücretsiz günlük ödül" satırından da açılır.
+   - Ödül elle toplanır ve HUD'a uçar. Her tarih için bir kez ödenir (`login:<tarih>` anahtarı).
+   - 7. günden sonra takvim başa döner. Bir gün kaçırmak takvimi sıfırlamaz (`loginResetOnMiss` ile değiştirilebilir).
+   - **Saat koruması (cihazda):** görülen en geç saat kaydedilir. Saat 10 dakikadan fazla geri alınırsa,
+     gerçek zaman o saati geçene kadar ödül açılmaz. Saati ileri alıp geri almak yalnızca gerçekten geçen günleri verir.
+     Tam koruma için sunucu saati gerekir (UGS ya da kendi sunucu).
+   - 7. günün altın sandığı envantere girer; açma ekranı sistem 7'de.
+
 **Test:**
-- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 40/40 geçti.
+- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 53/53 geçti.
   - Çift ödül yok, eksi bakiye yok, ücretsiz ipucu önce kullanılıyor.
   - Kilometre taşları doğru veriliyor.
   - Kayıt yeniden açılınca bakiye, ipucu, anahtar ve işlem kaydı korunuyor; bozuk kayıt yedekten dönüyor.
   - Büyüteç 3 basamakta birer harf açıyor; çekiç aynı basamağı iki kez çözmüyor; pusula çarktaki harfi buluyor.
   - Mağaza: yetmeyen bakiyede hiçbir şey değişmiyor, ödeme ve ürün birlikte kaydediliyor.
+  - Takvim: aynı gün ikinci ödül yok, 7 günün ödülleri sırayla geliyor, 7. günden sonra başa dönüyor, saat geri alınınca kilitleniyor.
 - Play modunda bölüm 1 bitti, 40 altın uçarak eklendi. 3 ampul kullanıldı, 4.'sü 25 altınla satın alındı.
 - Play modunda büyüteç ve pusula ücretsiz haktan, çekiç 90 altınla kullanıldı; mağaza açıldı.
+- Play modunda takvim kendiliğinden açıldı, 1. günün 150 altını toplandı.
 
 ## Sıradaki sistemler ve gerekenler
 
-5. **Günlük giriş takvimi:** 7 kart, elle toplama.
-   - Cihaz saati geri alınırsa ödül verilmez: son görülen tarih saklanır, geri giden saat reddedilir.
-   - Kesin doğrulama için sunucu saati gerekir (UGS veya kendi sunucu).
 6. **Günlük ve haftalık görevler:** otomatik ilerleme, Wallet ile ödül.
 7. **Sandıklar:** bronz, gümüş ve altın sandık açma animasyonu. Olasılıklar ekranda açıkça gösterilecek.
    Sandıklar parayla satılırsa mağaza kurallarına uyulacak.

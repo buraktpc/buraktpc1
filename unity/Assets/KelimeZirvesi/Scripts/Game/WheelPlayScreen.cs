@@ -83,6 +83,7 @@ namespace KelimeZirvesi.Game
             BuildLayout();
             if (continueFromSave) level = Mathf.Max(level, eco.Store.Unlocked(language));
             LoadLevel(level);
+            if (eco.Daily.Status() == LoginStatus.Available) StartCoroutine(ShowDailySoon());
         }
 
         void OnDestroy() { if (eco != null) eco.Wallet.Changed -= OnWalletChanged; }
@@ -430,6 +431,12 @@ namespace KelimeZirvesi.Game
             else if (game.Failed) ShowEnd(false);
         }
 
+        IEnumerator ShowDailySoon()
+        {
+            yield return new WaitForSeconds(0.8f);
+            if (overlay.style.display != DisplayStyle.Flex) ShowDaily();
+        }
+
         IEnumerator ShowEndLater(bool won, float delay)
         {
             yield return new WaitForSeconds(delay);
@@ -659,6 +666,120 @@ namespace KelimeZirvesi.Game
             return b;
         }
 
+        // ---------------- daily login calendar ----------------
+
+        static string ItemIcon(string item) =>
+            item == "coins" ? "coin" : item == "diamonds" ? "gem" : item.StartsWith("hint:") ? "hint_" + item.Substring(5) : item.StartsWith("chest:") ? "chest" : "badge";
+
+        /// The 7-day calendar. Opens by itself once per session when today's square is ready.
+        void ShowDaily()
+        {
+            if (game != null && (game.Complete || game.Failed)) return;
+            if (overlay.style.display == DisplayStyle.Flex && holdHud) return;
+            CloseHintTray();
+            wheel.ClearSelection();
+            overlay.Clear();
+            var daily = eco.Daily;
+            var status = daily.Status();
+            int next = daily.NextDay;
+            var card = Card(Strings.Get("eco.login.title"), 980);
+            var body = card[0];
+            body.style.paddingLeft = body.style.paddingRight = 30;
+            var grid = new VisualElement();
+            grid.style.flexDirection = FlexDirection.Row;
+            grid.style.flexWrap = Wrap.Wrap;
+            grid.style.justifyContent = Justify.Center;
+            VisualElement today = null;
+            for (int d = 0; d < daily.Days; d++)
+            {
+                bool done = d < next;
+                bool isToday = d == next && status == LoginStatus.Available;
+                bool big = d == daily.Days - 1;
+                var tile = DailyTile(d, daily.Reward(d), done, isToday, big);
+                if (isToday) today = tile;
+                grid.Add(tile);
+            }
+            body.Add(grid);
+
+            string info = status == LoginStatus.ClockBack ? Strings.Get("eco.login.clockBack")
+                : status == LoginStatus.Claimed ? Strings.Get("eco.login.claimed") : Strings.Get("eco.login.note");
+            var note = Ui.Text(info, 34, status == LoginStatus.ClockBack ? new Color(0.7f, 0.15f, 0.1f) : new Color(0.45f, 0.3f, 0.2f));
+            note.style.whiteSpace = WhiteSpace.Normal;
+            note.style.marginTop = 16;
+            body.Add(note);
+
+            if (status == LoginStatus.Available)
+            {
+                var claim = Ui.Button(Strings.Get("eco.login.claim"), "btn_green", () => ClaimDaily(today), 520, 130);
+                claim.style.marginTop = 20;
+                body.Add(claim);
+            }
+            var close = Ui.Button(Strings.Get("eco.shop.close"), "btn_orange", () => { if (!holdHud) CloseOverlay(); }, 420, 110);
+            close.style.marginTop = 16;
+            body.Add(close);
+            OpenOverlay(card);
+        }
+
+        VisualElement DailyTile(int day, IReadOnlyList<(string item, int amount)> reward, bool done, bool today, bool big)
+        {
+            var tile = new VisualElement().Skin(today ? "btn_orange" : "pill_white", 200, 60);
+            tile.style.width = big ? 430 : 200;
+            tile.style.height = 250;
+            tile.style.marginLeft = tile.style.marginRight = 6;
+            tile.style.marginTop = tile.style.marginBottom = 8;
+            tile.style.alignItems = Align.Center;
+            tile.style.justifyContent = Justify.Center;
+            tile.style.paddingBottom = 20;
+            var label = Ui.Text(Strings.Fmt("eco.login.day", day + 1), 34, today ? Color.white : Ui.Purple, today ? 4 : 0, new Color(0.45f, 0.18f, 0.02f));
+            tile.Add(label);
+            var icons = new VisualElement();
+            icons.style.flexDirection = FlexDirection.Row;
+            icons.style.marginTop = 6;
+            foreach (var (item, _) in reward) icons.Add(Ui.Icon(ItemIcon(item), reward.Count > 1 ? 80 : big ? 120 : 96));
+            tile.Add(icons);
+            string amount = reward.Count == 1 ? (reward[0].item.StartsWith("chest:") ? Strings.Get("eco.item." + reward[0].item.Replace(':', '_')) : "x" + reward[0].amount.ToString("N0"))
+                : "x" + reward[0].amount + " + x" + reward[1].amount;
+            tile.Add(Ui.Text(amount, 32, today ? Color.white : Ui.Ink, today ? 4 : 0, new Color(0.45f, 0.18f, 0.02f)));
+            if (done)
+            {
+                tile.style.opacity = 0.5f;
+                var tick = Ui.Icon(iconSubmit, 90, new Color(0.2f, 0.65f, 0.25f));
+                tick.style.position = Position.Absolute;
+                tick.style.right = 6; tick.style.top = 6;
+                tile.Add(tick);
+            }
+            return tile;
+        }
+
+        void ClaimDaily(VisualElement from)
+        {
+            if (holdHud) return;
+            holdHud = true;   // the HUD catches up when the icons land
+            int day = eco.Daily.Claim();
+            if (day < 0) { holdHud = false; ShowDaily(); return; }
+            Play(completeClip);
+            var reward = eco.Daily.Reward(day);
+            int flights = 0;
+            Action landed = () =>
+            {
+                if (--flights > 0) return;
+                holdHud = false;
+                RefreshWallet(false);
+                RefreshHintButton();
+                bool chest = false;
+                foreach (var r in reward) chest |= r.item.StartsWith("chest:");
+                if (chest) Toast(Strings.Get("eco.login.chestSoon"), GoldDark);
+                CloseOverlay();
+            };
+            foreach (var (item, amount) in reward)
+            {
+                VisualElement target = item == "coins" ? coinPill : item == "diamonds" ? gemPill : hintBadge != null ? (VisualElement)hintBadge.parent : coinPill;
+                flights++;
+                FlyIcons(ItemIcon(item), from ?? overlay, target, Mathf.Clamp(amount / 30, 3, 8), landed);
+            }
+            if (flights == 0) { flights = 1; landed(); }
+        }
+
         // ---------------- shop ----------------
 
         /// In-game shop: gold for diamonds and hints for gold or diamonds. Real-money products are
@@ -688,6 +809,10 @@ namespace KelimeZirvesi.Game
         void FillShop(VisualElement list)
         {
             list.Clear();
+            var ready = eco.Daily.Status() == LoginStatus.Available;
+            var dailyRow = ShopRow("chest", Strings.Get("eco.shop.daily"), Strings.Get(ready ? "eco.shop.dailyReady" : "eco.shop.dailyDone"));
+            dailyRow.Add(Ui.Button(Strings.Get("eco.shop.open"), ready ? "btn_green" : "btn_blue", ShowDaily, 230, 100));
+            list.Add(dailyRow);
             list.Add(ShopHeading(Strings.Get("eco.shop.coins")));
             foreach (var pack in eco.Shop.CoinPacks)
             {

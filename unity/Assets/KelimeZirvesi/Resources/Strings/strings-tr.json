@@ -261,7 +261,20 @@
       "freeGems": "Elmaslar oynayarak da kazanılır: her 5 bölümde 3, her 25 bölümde 10 elmas.",
       "owned": "Sende: {n}",
       "bought": "Satın alındı!",
-      "close": "Kapat"
+      "close": "Kapat",
+      "daily": "Ücretsiz günlük ödül",
+      "dailyReady": "Bugünkü ödülün hazır!",
+      "dailyDone": "Yarın yeni ödül",
+      "open": "Aç"
+    },
+    "login": {
+      "title": "Günlük Ödül",
+      "day": "{n}. Gün",
+      "claim": "Topla",
+      "claimed": "Bugünkü ödülünü aldın. Yarın yine gel!",
+      "clockBack": "Cihaz saati geri alınmış görünüyor. Ödül, saat düzelince açılır.",
+      "note": "Her gün bir kare açılır. 7. günden sonra takvim başa döner.",
+      "chestSoon": "Sandık açma bir sonraki güncellemede geliyor; sandığın envanterinde saklanır."
     }
   }
 }

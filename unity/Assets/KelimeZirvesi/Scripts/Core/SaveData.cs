@@ -8,7 +8,14 @@ using System.Text;
 namespace KelimeZirvesi.Core
 {
     public class Settings { public bool music = true, sfx = true, vibration = true; public string quality = "high"; }
-    public class LoginState { public string last = "", claimedDate = ""; public int streak; }
+    public class LoginState
+    {
+        public string last = "", claimedDate = "";
+        public int streak;
+        /// Next square of the 7-day calendar (0-6) and the latest clock time ever seen (Unix ms, UTC).
+        public int day;
+        public long lastSeen;
+    }
 
     public class SaveData
     {
@@ -46,7 +53,7 @@ namespace KelimeZirvesi.Core
                 ["settings"] = new Dictionary<string, object> { ["music"] = settings.music, ["sfx"] = settings.sfx, ["vibration"] = settings.vibration, ["quality"] = settings.quality },
                 ["daily"] = new Dictionary<string, object> { ["date"] = dailyDate, ["quests"] = quests.Select(q => (object)new Dictionary<string, object> {
                     ["kind"] = q.kind, ["target"] = q.target, ["reward"] = q.reward, ["progress"] = q.progress, ["claimed"] = q.claimed }).ToList() },
-                ["login"] = new Dictionary<string, object> { ["last"] = login.last, ["streak"] = login.streak, ["claimedDate"] = login.claimedDate },
+                ["login"] = new Dictionary<string, object> { ["last"] = login.last, ["streak"] = login.streak, ["claimedDate"] = login.claimedDate, ["day"] = login.day, ["lastSeen"] = login.lastSeen },
                 ["stats"] = new Dictionary<string, object> {
                     ["wordsFound"] = stats.wordsFound, ["levelsCompleted"] = stats.levelsCompleted, ["bonusWords"] = stats.bonusWords, ["hintsUsed"] = stats.hintsUsed,
                     ["mistakes"] = stats.mistakes, ["perfectLevels"] = stats.perfectLevels, ["playSeconds"] = stats.playSeconds, ["itemsBought"] = stats.itemsBought, ["bestStreak"] = stats.bestStreak,
@@ -97,7 +104,8 @@ namespace KelimeZirvesi.Core
                     kind = get(q, "kind", "words"), target = get(q, "target", 1), reward = get(q, "reward", 0), progress = get(q, "progress", 0), claimed = get(q, "claimed", false) }).ToList();
             }
             var lg = obj(r, "login");
-            s.login = new LoginState { last = get(lg, "last", ""), streak = get(lg, "streak", 0), claimedDate = get(lg, "claimedDate", "") };
+            s.login = new LoginState { last = get(lg, "last", ""), streak = get(lg, "streak", 0), claimedDate = get(lg, "claimedDate", ""),
+                day = Math.Max(0, Math.Min(6, get(lg, "day", 0))), lastSeen = Math.Max(0L, get(lg, "lastSeen", 0L)) };
             var sx = obj(r, "stats");
             s.stats = new Stats {
                 wordsFound = get(sx, "wordsFound", 0), levelsCompleted = get(sx, "levelsCompleted", 0), bonusWords = get(sx, "bonusWords", 0), hintsUsed = get(sx, "hintsUsed", 0),

@@ -140,6 +140,40 @@ namespace KelimeZirvesi.EditorTools
                 Check(!shop.BuyHint(HintType.hammer, Currency.coins) && w.Coins == 10 && h.Count(HintType.hammer) == 0, "hint without enough gold: nothing changes");
             }
 
+            // 6. 7-day login calendar and clock protection
+            {
+                var s = new SaveStore(new MemoryStorage());
+                var w = new Wallet(s); var h = new HintInventory(w, cfg);
+                var dr = new DailyRewardManager(s, w, cfg);
+                var t = new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.FromHours(3));
+                dr.Now = () => t;
+                int c0 = w.Coins, g0 = w.Diamonds, b0 = h.Count(HintType.bulb);
+                Check(dr.Status() == LoginStatus.Available && dr.NextDay == 0, "new player: day 1 is ready");
+                Check(dr.Claim() == 0 && w.Coins == c0 + 150, "day 1 pays 150 gold");
+                Check(dr.Status() == LoginStatus.Claimed && dr.Claim() == -1 && w.Coins == c0 + 150, "same day: no second reward");
+                t = t.AddHours(10);   // still the same date
+                Check(dr.Claim() == -1, "later the same day: still nothing");
+                t = t.AddDays(1);
+                Check(dr.Claim() == 1 && h.Count(HintType.bulb) == b0 + 1, "day 2 pays a bulb");
+                t = t.AddDays(1); dr.Claim();
+                Check(w.Diamonds == g0 + 5, "day 3 pays 5 diamonds");
+                // clock turned back a day: blocked until real time passes the latest time seen
+                t = t.AddDays(-1).AddHours(2);
+                Check(dr.Status() == LoginStatus.ClockBack && dr.Claim() == -1, "clock turned back: nothing can be claimed");
+                t = t.AddDays(2);
+                Check(dr.Status() == LoginStatus.Available, "clock right again: the next day opens");
+                for (int i = 0; i < 4; i++) { dr.Claim(); t = t.AddDays(1); }
+                Check(w.Read(Wallet.ChestItem(ChestKind.gold)) == 1 && h.Count(HintType.magnifier) == 1 && h.Count(HintType.compass) == 1, "days 5-7: two hints and the big chest");
+                Check(dr.NextDay == 0 && dr.Claim() == 0, "after day 7 the calendar starts again");
+                t = t.AddDays(5);
+                Check(dr.NextDay == 1 && dr.Status() == LoginStatus.Available, "a missed day does not reset the calendar");
+                Check(s.Data.ledger.Count(e => e.reason != null && e.reason.StartsWith("login:")) >= 9, "every login reward is in the ledger");
+                // the save round trip keeps the calendar
+                var s2 = new SaveStore(new MemoryStorage());
+                s2.ImportCode(s.ExportCode());
+                Check(s2.Data.login.day == s.Data.login.day && s2.Data.login.lastSeen == s.Data.login.lastSeen && s2.Data.login.claimedDate == s.Data.login.claimedDate, "calendar state survives save and load");
+            }
+
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";
             if (fails.Count == 0) Debug.Log(msg); else Debug.LogError(msg);
             return msg;

@@ -47,6 +47,22 @@ namespace KelimeZirvesi.Core
             new CoinPack { id = "coins_l", coins = 4000, diamonds = 170 },
             new CoinPack { id = "coins_xl", coins = 10000, diamonds = 400 },
         };
+        /// The 7-day login calendar: one list of (item, amount) per day.
+        public List<List<(string item, int amount)>> loginDays = new List<List<(string, int)>>
+        {
+            new List<(string, int)> { ("coins", 150) },
+            new List<(string, int)> { ("hint:bulb", 1) },
+            new List<(string, int)> { ("diamonds", 5) },
+            new List<(string, int)> { ("coins", 250) },
+            new List<(string, int)> { ("hint:magnifier", 1), ("hint:compass", 1) },
+            new List<(string, int)> { ("diamonds", 10) },
+            new List<(string, int)> { ("chest:gold", 1) },
+        };
+        /// A missed day starts the calendar again from day 1 when true; otherwise it just continues.
+        public bool loginResetOnMiss = false;
+        /// How far back the clock may move (time zones, sync) before it counts as turned back.
+        public int clockToleranceMinutes = 10;
+
         /// How many rungs the magnifier opens a letter on.
         public int magnifierRungs = 3;
 
@@ -83,6 +99,25 @@ namespace KelimeZirvesi.Core
                             diamonds = p.TryGetValue("diamonds", out var pd) ? Convert.ToInt32(pd, CultureInfo.InvariantCulture) : 0,
                         };
             c.magnifierRungs = I("magnifierRungs", c.magnifierRungs);
+            c.clockToleranceMinutes = I("clockToleranceMinutes", c.clockToleranceMinutes);
+            if (r.TryGetValue("loginResetOnMiss", out var rm) && rm is bool rb) c.loginResetOnMiss = rb;
+            if (r.TryGetValue("loginDays", out var ld) && ld is List<object> days && days.Count == 7)
+            {
+                var parsed = new List<List<(string, int)>>();
+                foreach (var day in days)
+                {
+                    var parts = new List<(string, int)>();
+                    if (day is Dictionary<string, object> dd)
+                        foreach (var kv in dd)
+                        {
+                            int n; try { n = Convert.ToInt32(kv.Value, CultureInfo.InvariantCulture); } catch { n = 0; }
+                            if (n > 0) parts.Add((kv.Key, n));
+                        }
+                    if (parts.Count == 0) { parsed = null; break; }
+                    parsed.Add(parts);
+                }
+                if (parsed != null) c.loginDays = parsed;
+            }
             if (r.TryGetValue("coinPacks", out var cp) && cp is List<object> packs)
             {
                 var list = new List<CoinPack>();
@@ -253,6 +288,93 @@ namespace KelimeZirvesi.Core
             int each = c == Currency.coins ? p.coins : p.diamonds;
             if (each <= 0) return false;
             return wallet.Exchange("shop:" + t, c.ToString(), (int)Math.Min(int.MaxValue, (long)each * count), Wallet.HintItem(t), count);
+        }
+    }
+
+    public enum LoginStatus { Available, Claimed, ClockBack }
+
+    /// DailyRewardManager: the 7-day login calendar. One claim per local calendar day, paid once
+    /// per date through the wallet (key "login:<date>"). After day 7 it starts again at day 1.
+    /// Clock protection (local only): the latest time ever seen is saved; if the clock is moved back
+    /// past it, nothing can be claimed until real time catches up. Changing the date forward and back
+    /// therefore gains at most the days the clock really moved. A server time check needs a backend.
+    public class DailyRewardManager
+    {
+        readonly SaveStore store;
+        readonly Wallet wallet;
+        readonly EconomyConfig config;
+        /// Clock, replaceable in tests.
+        public Func<DateTimeOffset> Now = () => DateTimeOffset.Now;
+
+        public DailyRewardManager(SaveStore store, Wallet wallet, EconomyConfig config) { this.store = store; this.wallet = wallet; this.config = config; }
+        LoginState L => store.Data.login;
+
+        public int Days => config.loginDays.Count;
+        public IReadOnlyList<(string item, int amount)> Reward(int day) => config.loginDays[Math.Max(0, Math.Min(Days - 1, day))];
+
+        static string DateKey(DateTimeOffset t) => t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        static int DaysBetween(string a, string b) =>
+            (int)Math.Round((DateTime.ParseExact(b, "yyyy-MM-dd", CultureInfo.InvariantCulture) - DateTime.ParseExact(a, "yyyy-MM-dd", CultureInfo.InvariantCulture)).TotalDays);
+
+        /// The calendar square that the next claim pays (0-6).
+        public int NextDay
+        {
+            get
+            {
+                var l = L;
+                if (config.loginResetOnMiss && !string.IsNullOrEmpty(l.claimedDate))
+                {
+                    int gap = DaysBetween(l.claimedDate, DateKey(Now()));
+                    if (gap > 1) return 0;
+                }
+                return Math.Max(0, Math.Min(Days - 1, l.day));
+            }
+        }
+
+        public LoginStatus Status()
+        {
+            var now = Now();
+            long ms = now.ToUnixTimeMilliseconds();
+            var l = L;
+            if (ms < l.lastSeen - config.clockToleranceMinutes * 60000L) return LoginStatus.ClockBack;
+            string today = DateKey(now);
+            if (!string.IsNullOrEmpty(l.claimedDate) && string.CompareOrdinal(today, l.claimedDate) <= 0) return LoginStatus.Claimed;
+            if (wallet.Granted("login:" + today)) return LoginStatus.Claimed;
+            return LoginStatus.Available;
+        }
+
+        /// Remembers the latest clock time seen (call on start and resume).
+        public void Touch()
+        {
+            long ms = Now().ToUnixTimeMilliseconds();
+            if (ms > L.lastSeen) store.Update(d => d.login.lastSeen = ms);
+        }
+
+        /// Pays today's square. Returns the day index paid, or -1 when nothing can be claimed.
+        public int Claim()
+        {
+            if (Status() != LoginStatus.Available) return -1;
+            var now = Now();
+            string today = DateKey(now);
+            int day = NextDay;
+            if (!wallet.Grant("login:" + today, "login:day" + (day + 1), Reward(day).ToArray())) return -1;
+            bool consecutive = !string.IsNullOrEmpty(L.claimedDate) && DaysBetween(L.claimedDate, today) == 1;
+            long ms = now.ToUnixTimeMilliseconds();
+            store.Update(d =>
+            {
+                d.login.streak = consecutive ? d.login.streak + 1 : 1;
+                d.login.claimedDate = today;
+                d.login.last = today;
+                d.login.day = (day + 1) % Days;
+                d.login.lastSeen = Math.Max(d.login.lastSeen, ms);
+                d.stats.bestStreak = Math.Max(d.stats.bestStreak, d.login.streak);
+                foreach (var (item, amount) in Reward(day))
+                {
+                    if (item == "coins") d.stats.coinsEarned += amount;
+                    if (item == "diamonds") d.stats.diamondsEarned += amount;
+                }
+            });
+            return day;
         }
     }
 

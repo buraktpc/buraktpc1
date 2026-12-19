@@ -71,6 +71,7 @@ namespace KelimeZirvesi.Game
         public Wallet Wallet { get; private set; }
         public HintInventory Hints { get; private set; }
         public Shop Shop { get; private set; }
+        public DailyRewardManager Daily { get; private set; }
         public RewardManager Rewards { get; private set; }
         public EconomyConfig Config { get; private set; }
 
@@ -83,6 +84,8 @@ namespace KelimeZirvesi.Game
             Wallet = new Wallet(Store);
             Hints = new HintInventory(Wallet, Config);
             Shop = new Shop(Wallet, Config);
+            Daily = new DailyRewardManager(Store, Wallet, Config);
+            Daily.Touch();
             Rewards = new RewardManager(Store, Wallet, Config);
             Store.Changed += () => { if (flushAt < 0) flushAt = Time.unscaledTime + 0.5f; };
         }
@@ -99,7 +102,7 @@ namespace KelimeZirvesi.Game
             try { Store.Flush(); } catch (Exception e) { Debug.LogError("Kelime Zirvesi: save failed: " + e.Message); }
         }
 
-        void OnApplicationPause(bool paused) { if (paused) Flush(); }
-        void OnApplicationQuit() => Flush();
+        void OnApplicationPause(bool paused) { Daily?.Touch(); if (paused) Flush(); }
+        void OnApplicationQuit() { Daily?.Touch(); Flush(); }
     }
 }

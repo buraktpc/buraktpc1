@@ -261,7 +261,20 @@
       "freeGems": "Diamonds are also earned by playing: 3 every 5 levels, 10 every 25 levels.",
       "owned": "You have: {n}",
       "bought": "Purchased!",
-      "close": "Close"
+      "close": "Close",
+      "daily": "Free daily reward",
+      "dailyReady": "Today's reward is ready!",
+      "dailyDone": "New reward tomorrow",
+      "open": "Open"
+    },
+    "login": {
+      "title": "Daily Reward",
+      "day": "Day {n}",
+      "claim": "Collect",
+      "claimed": "You have collected today's reward. Come back tomorrow!",
+      "clockBack": "The device clock seems to have been turned back. The reward opens once the clock is right again.",
+      "note": "One square opens each day. After day 7 the calendar starts again.",
+      "chestSoon": "Opening chests comes in the next update; your chest is kept in your inventory."
     }
   }
 }
