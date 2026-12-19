@@ -227,7 +227,8 @@
       "noHint": "No-hint bonus",
       "threeStars": "Three-star bonus",
       "milestone": "Milestone",
-      "freeHint": "Free hint"
+      "freeHint": "Free hint",
+      "chest": "From the chest"
     },
     "item": {
       "hint_bulb": "Bulb",
@@ -237,7 +238,9 @@
       "hint_shuffle": "Shuffle",
       "chest_bronze": "Bronze chest",
       "chest_silver": "Silver chest",
-      "chest_gold": "Gold chest"
+      "chest_gold": "Gold chest",
+      "coins": "Gold",
+      "diamonds": "Diamonds"
     },
     "hint": {
       "bulb": "Bulb",
@@ -274,7 +277,8 @@
       "claimed": "You have collected today's reward. Come back tomorrow!",
       "clockBack": "The device clock seems to have been turned back. The reward opens once the clock is right again.",
       "note": "One square opens each day. After day 7 the calendar starts again.",
-      "chestSoon": "Opening chests comes in the next update; your chest is kept in your inventory."
+      "chestSoon": "Opening chests comes in the next update; your chest is kept in your inventory.",
+      "chestHere": "Open your chest from My chests in the shop."
     },
     "quest": {
       "title": "Quests",
@@ -293,6 +297,18 @@
         "nohint": "Finish {n} levels without hints",
         "hints": "Use {n} hint"
       }
+    },
+    "chest": {
+      "title": "My chests",
+      "open": "Open",
+      "odds": "Odds",
+      "oddsTitle": "What is inside?",
+      "guaranteed": "Always inside",
+      "rolls": "Plus {n} draws; each draw gives:",
+      "none": "Chests come from level milestones and the day 7 reward.",
+      "tap": "Opening the chest…",
+      "opened": "Chest opened!",
+      "owned": "You have: {n}"
     }
   }
 }

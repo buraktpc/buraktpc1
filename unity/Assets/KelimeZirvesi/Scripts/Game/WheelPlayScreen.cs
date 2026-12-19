@@ -838,6 +838,151 @@ namespace KelimeZirvesi.Game
             refill();
         }
 
+        // ---------------- chests ----------------
+
+        static Color ChestTint(ChestKind k) =>
+            k == ChestKind.bronze ? new Color(0.95f, 0.68f, 0.5f) : k == ChestKind.silver ? new Color(0.82f, 0.9f, 1f) : Color.white;
+
+        static string Range(int min, int max) => min == max ? min.ToString("N0") : min.ToString("N0") + "–" + max.ToString("N0");
+
+        static string ItemName(string item) =>
+            item == "coins" ? Strings.Get("eco.item.coins") : item == "diamonds" ? Strings.Get("eco.item.diamonds") : Strings.Get("eco.item." + item.Replace(':', '_'));
+
+        /// The odds of a chest, shown before opening it.
+        void ShowChestOdds(ChestKind kind)
+        {
+            var def = eco.Chests.Def(kind);
+            if (def == null) return;
+            overlay.Clear();
+            var card = Card(Strings.Get("eco.item." + Wallet.ChestItem(kind).Replace(':', '_')), 900);
+            var body = card[0];
+            var title = Ui.Text(Strings.Get("eco.chest.oddsTitle"), 42, new Color(0.62f, 0.27f, 0.02f));
+            body.Add(title);
+            body.Add(OddsHeading(Strings.Get("eco.chest.guaranteed")));
+            foreach (var d in def.guaranteed) body.Add(OddsRow(d.item, Range(d.min, d.max), null));
+            if (def.rolls > 0)
+            {
+                body.Add(OddsHeading(Strings.Fmt("eco.chest.rolls", def.rolls)));
+                foreach (var d in def.table)
+                    body.Add(OddsRow(d.item, Range(d.min, d.max), (def.Chance(d) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%"));
+            }
+            var back = Ui.Button(Strings.Get("back"), "btn_orange", ShowShop, 420, 110);
+            back.style.marginTop = 24;
+            body.Add(back);
+            OpenOverlay(card);
+        }
+
+        static Label OddsHeading(string text)
+        {
+            var h = Ui.Text(text, 36, Ui.Purple);
+            h.style.marginTop = 22; h.style.marginBottom = 4;
+            h.style.alignSelf = Align.FlexStart;
+            h.style.whiteSpace = WhiteSpace.Normal;
+            return h;
+        }
+
+        static VisualElement OddsRow(string item, string amount, string chance)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.height = 84;
+            row.style.width = Length.Percent(100);
+            row.style.borderBottomWidth = 2;
+            row.style.borderBottomColor = new Color(0.85f, 0.72f, 0.55f, 0.6f);
+            row.Add(Ui.Icon(ItemIcon(item), 62));
+            var name = Ui.Text(ItemName(item) + "  " + amount, 36, Ui.Ink);
+            name.style.marginLeft = 14; name.style.flexGrow = 1;
+            name.style.unityTextAlign = TextAnchor.MiddleLeft;
+            row.Add(name);
+            if (chance != null) row.Add(Ui.Text(chance, 40, new Color(0.1f, 0.45f, 0.85f)));
+            return row;
+        }
+
+        /// Opens a chest: the prizes are drawn and saved first, then the chest shakes, bursts open
+        /// and shows them; "Collect" flies them to the HUD.
+        void OpenChest(ChestKind kind)
+        {
+            if (holdHud) return;
+            holdHud = true;   // set before opening: the HUD catches up only when the prizes land
+            var prizes = eco.Chests.Open(kind);
+            if (prizes == null) { holdHud = false; ShowShop(); return; }
+            overlay.Clear();
+            var card = Card(Strings.Get("eco.item." + Wallet.ChestItem(kind).Replace(':', '_')), 900);
+            var body = card[0];
+            var chest = Ui.Icon("chest", 260);
+            chest.style.unityBackgroundImageTintColor = ChestTint(kind);
+            body.Add(chest);
+            var rows = new VisualElement();
+            rows.style.width = Length.Percent(100);
+            body.Add(rows);
+            Action collectAction = null;
+            var collect = Ui.Button(Strings.Get("eco.collect"), "btn_green", () => collectAction?.Invoke(), 520, 130);
+            collect.style.marginTop = 24;
+            collect.style.opacity = 0;
+            collect.SetEnabled(false);
+            body.Add(collect);
+            OpenOverlay(card);
+            Play(shuffleClip);
+
+            // shake, then burst
+            float start = Time.realtimeSinceStartup;
+            bool burst = false;
+            IVisualElementScheduledItem job = null;
+            job = chest.schedule.Execute(() =>
+            {
+                float t = Time.realtimeSinceStartup - start;
+                if (t < 1.0f)
+                {
+                    float k = t / 1.0f;
+                    chest.style.rotate = new Rotate(new Angle(Mathf.Sin(t * 38) * 10 * k));
+                    chest.style.scale = new Scale(Vector3.one * (1 + 0.06f * k));
+                    return;
+                }
+                if (!burst)
+                {
+                    burst = true;
+                    chest.style.rotate = new Rotate(new Angle(0));
+                    Play(completeClip);
+                    Shine(chest);
+                    int delay = 0;
+                    foreach (var (item, amount) in prizes)
+                    {
+                        rows.Add(RewardRow(new RewardLine { id = "chest", item = item, amount = amount }, delay));
+                        delay += 320;
+                    }
+                    collect.schedule.Execute(() => { collect.style.opacity = 1; collect.SetEnabled(true); Ui.PopIn(collect, 0.3f); }).StartingIn(delay + 200);
+                }
+                float u = Mathf.Clamp01((t - 1.0f) / 0.35f);
+                float s = 1.06f + 0.3f * Mathf.Sin(u * Mathf.PI);
+                chest.style.scale = new Scale(Vector3.one * s);
+                if (u >= 1) job.Pause();
+            }).Every(16);
+
+            collectAction = () =>
+            {
+                if (overlay.userData is string st && st == "collecting") return;
+                overlay.userData = "collecting";
+                int flights = 0;
+                Action landed = () =>
+                {
+                    if (--flights > 0) return;
+                    holdHud = false;
+                    overlay.userData = null;
+                    RefreshWallet(false);
+                    RefreshHintButton();
+                    ShowShop();
+                };
+                foreach (var (item, amount) in prizes)
+                {
+                    VisualElement target = item == "coins" ? coinPill : item == "diamonds" ? gemPill : hintBadge != null ? (VisualElement)hintBadge.parent : coinPill;
+                    flights++;
+                    FlyIcons(ItemIcon(item), chest, target, Mathf.Clamp(amount / 40, 2, 7), landed);
+                }
+                if (flights == 0) { flights = 1; landed(); }
+            };
+        }
+
         // ---------------- daily login calendar ----------------
 
         static string ItemIcon(string item) =>
@@ -940,7 +1085,7 @@ namespace KelimeZirvesi.Game
                 RefreshHintButton();
                 bool chest = false;
                 foreach (var r in reward) chest |= r.item.StartsWith("chest:");
-                if (chest) Toast(Strings.Get("eco.login.chestSoon"), GoldDark);
+                if (chest) Toast(Strings.Get("eco.login.chestHere"), GoldDark);
                 CloseOverlay();
             };
             foreach (var (item, amount) in reward)
@@ -985,6 +1130,34 @@ namespace KelimeZirvesi.Game
             var dailyRow = ShopRow("chest", Strings.Get("eco.shop.daily"), Strings.Get(ready ? "eco.shop.dailyReady" : "eco.shop.dailyDone"));
             dailyRow.Add(Ui.Button(Strings.Get("eco.shop.open"), ready ? "btn_green" : "btn_blue", ShowDaily, 230, 100));
             list.Add(dailyRow);
+
+            list.Add(ShopHeading(Strings.Get("eco.chest.title")));
+            bool anyChest = false;
+            foreach (ChestKind k in Enum.GetValues(typeof(ChestKind)))
+            {
+                var kind = k;
+                int n = eco.Chests.Count(kind);
+                anyChest |= n > 0;
+                var row = ShopRow("chest", Strings.Get("eco.item." + Wallet.ChestItem(kind).Replace(':', '_')), Strings.Fmt("eco.chest.owned", n));
+                row[0].style.unityBackgroundImageTintColor = ChestTint(kind);
+                var odds = Ui.Button("%", "btn_blue", () => ShowChestOdds(kind), 100, 100);
+                var open = Ui.Button(Strings.Get("eco.chest.open"), "btn_green", () => { if (eco.Chests.Count(kind) > 0) OpenChest(kind); }, 180, 100);
+                open.style.marginLeft = 10;
+                if (n <= 0) open.style.opacity = 0.45f;
+                var buttons = new VisualElement();
+                buttons.style.flexDirection = FlexDirection.Row;
+                buttons.Add(odds); buttons.Add(open);
+                row.Add(buttons);
+                list.Add(row);
+            }
+            if (!anyChest)
+            {
+                var none = Ui.Text(Strings.Get("eco.chest.none"), 32, new Color(0.45f, 0.3f, 0.2f));
+                none.style.whiteSpace = WhiteSpace.Normal;
+                none.style.marginTop = 8;
+                list.Add(none);
+            }
+
             list.Add(ShopHeading(Strings.Get("eco.shop.coins")));
             foreach (var pack in eco.Shop.CoinPacks)
             {
@@ -1168,16 +1341,8 @@ namespace KelimeZirvesi.Game
             row.style.paddingLeft = 18; row.style.paddingRight = 34; row.style.paddingBottom = 10;
             row.style.marginTop = 10;
             row.style.opacity = 0;
-            string icon = line.item == "coins" ? "coin" : line.item == "diamonds" ? "gem" : line.item.StartsWith("chest:") ? "chest" : null;
-            VisualElement ic;
-            if (icon != null) ic = Ui.Icon(icon, 70);
-            else
-            {
-                ic = new VisualElement().Image("round_gold");
-                ic.style.width = ic.style.height = 70;
-                ic.style.alignItems = Align.Center; ic.style.justifyContent = Justify.Center; ic.style.paddingBottom = 6;
-                ic.Add(Ui.Icon(iconHint, 38, Color.white));
-            }
+            var ic = Ui.Icon(ItemIcon(line.item), 70);
+            if (line.item.StartsWith("chest:") && Enum.TryParse(line.item.Substring(6), out ChestKind ck)) ic.style.unityBackgroundImageTintColor = ChestTint(ck);
             row.Add(ic);
             string label = line.item.StartsWith("hint:") || line.item.StartsWith("chest:")
                 ? Strings.Get("eco.item." + line.item.Replace(':', '_'))

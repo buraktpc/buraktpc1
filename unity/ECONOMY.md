@@ -1,7 +1,7 @@
 # Kelime Zirvesi: ekonomi, ödül ve mağaza planı
 
-Durum: **1–6. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza, 7 günlük giriş takvimi, günlük ve haftalık görevler).
-Sıradaki sistem 7: sandıklar.
+Durum: **1–7. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza, 7 günlük giriş takvimi, günlük ve haftalık görevler, sandıklar).
+Sıradaki sistem 8: gerçek satın alma (Unity IAP) – Google Play Console ürünleri gerekiyor.
 
 ## Teknik analiz (mevcut proje)
 
@@ -31,7 +31,7 @@ Sıradaki sistem 7: sandıklar.
 | IAPManager | Unity IAP (`com.unity.purchasing`) | sistem 8 |
 | DailyRewardManager | `Core/Economy.cs` → `DailyRewardManager` | bitti |
 | DailyQuestManager, WeeklyQuestManager | `Core/Economy.cs` → `QuestManager` (ikisi bir arada) | bitti |
-| ChestManager | sandıklar envanterde birikiyor (`chest:silver`, `chest:gold`) | sistem 7 (açma ekranı) |
+| ChestManager | `Core/Economy.cs` → `ChestManager` (olasılık tabloları `economy.json`'da) | bitti |
 | CharacterInventory | mevcut `Catalog` + Climber giydirme | sistem 9 |
 | AchievementManager, EventManager | mevcut başarımlar + tarih bazlı etkinlik JSON'u | sistem 10 |
 | AdManager | reklam SDK'sı gerekiyor | sistem 11 |
@@ -119,24 +119,42 @@ Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oyna
      Saat geri alınınca görevler geri dönmez.
    - Havuzlar ve ödüller `economy.json` içinde (`dailyQuests`, `weeklyQuests`, `dailyAllAmount`).
 
+7. **Sandıklar:**
+   - Mağazadaki "Sandıklarım" bölümünde bronz, gümüş ve altın sandıklar ve sayıları görünür.
+     Sandıklar kilometre taşlarından (her 10 bölüm gümüş, her 25 bölüm altın) ve 7. gün ödülünden gelir.
+   - "%" düğmesi sandığı açmadan önce içeriği gösterir: her zaman çıkanlar (miktar aralığıyla) ve her çekilişin olasılıkları.
+     Olasılıklar ağırlıklardan hesaplanır, toplamları %100'dür.
+
+     | Sandık | Her zaman | Çekiliş | Tablo (olasılık) |
+     |---|---|---|---|
+     | Bronz | 50–100 altın | 2 | altın 30–80 (%50), ampul (%25), pusula (%15), 1–2 elmas (%10) |
+     | Gümüş | 100–200 altın | 3 | altın 50–150 (%40), 1–2 ampul (%20), büyüteç (%15), 1–2 pusula (%10), 2–5 elmas (%15) |
+     | Altın | 250–400 altın + 5–10 elmas | 4 | altın 100–300 (%30), 1–2 büyüteç (%20), çekiç (%15), 2–3 ampul (%15), 5–15 elmas (%20) |
+
+   - Açarken sandık sallanır, patlar, ödüller sırayla sayarak gelir. "Topla" onları HUD'a uçurur.
+   - Ödüller önce çekilir. Sandığın düşmesi ve ödüllerin verilmesi tek kayıtta birlikte olur (`Wallet.Trade`):
+     sandık iki kez açılamaz, ödülsüz de kaybolmaz. Uygulama animasyon sırasında kapansa bile ödüller kayıtlıdır.
+   - Sandıklar gerçek parayla satılmıyor. Satılırsa mağaza kuralları gereği olasılıklar satın almadan önce gösterilmeli;
+     bu ekran buna hazır.
+
 **Test:**
-- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 66/66 geçti.
+- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 76/76 geçti.
   - Çift ödül yok, eksi bakiye yok, ücretsiz ipucu önce kullanılıyor.
   - Kilometre taşları doğru veriliyor.
   - Kayıt yeniden açılınca bakiye, ipucu, anahtar ve işlem kaydı korunuyor; bozuk kayıt yedekten dönüyor.
   - Büyüteç 3 basamakta birer harf açıyor; çekiç aynı basamağı iki kez çözmüyor; pusula çarktaki harfi buluyor.
   - Mağaza: yetmeyen bakiyede hiçbir şey değişmiyor, ödeme ve ürün birlikte kaydediliyor.
+  - Sandıklar: olasılıklar %100'e eşit, sandık yoksa açılmıyor, açılan sandık tekrar açılmıyor, 400 açılışta miktarlar aralıkta ve her ödül çıkabiliyor.
   - Görevler: bitmeyen görev alınamıyor, alınan görev ikinci kez ödenmiyor, gün ve hafta değişince yenileniyor, saat geri alınınca geri dönmüyor.
   - Takvim: aynı gün ikinci ödül yok, 7 günün ödülleri sırayla geliyor, 7. günden sonra başa dönüyor, saat geri alınınca kilitleniyor.
 - Play modunda bölüm 1 bitti, 40 altın uçarak eklendi. 3 ampul kullanıldı, 4.'sü 25 altınla satın alındı.
 - Play modunda büyüteç ve pusula ücretsiz haktan, çekiç 90 altınla kullanıldı; mağaza açıldı.
 - Play modunda takvim kendiliğinden açıldı, 1. günün 150 altını toplandı.
 - Play modunda biten bir günlük görevin 20 altını alındı, haftalık sekmesi elmas ödüllerini gösterdi.
+- Play modunda gümüş, altın ve bronz sandık açıldı; olasılık penceresi gösterildi, ödüller HUD'a uçtu.
 
 ## Sıradaki sistemler ve gerekenler
 
-7. **Sandıklar:** bronz, gümüş ve altın sandık açma animasyonu. Olasılıklar ekranda açıkça gösterilecek.
-   Sandıklar parayla satılırsa mağaza kurallarına uyulacak.
 8. **Gerçek satın alma:**
    - **Unity IAP** paketi kurulacak.
    - **Google Play Console'da ürünler senin tarafından** oluşturulmalı (ürün kimlikleri, fiyatlar).

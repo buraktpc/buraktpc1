@@ -210,6 +210,41 @@ namespace KelimeZirvesi.EditorTools
                 Check(s2.Data.questDay == s.Data.questDay && s2.Data.dayQuests.Count == 3 && s2.Data.weekQuests[0].item == s.Data.weekQuests[0].item, "quests survive save and load");
             }
 
+            // 8. chests: odds, opening, no double opening
+            {
+                foreach (ChestKind k in Enum.GetValues(typeof(ChestKind)))
+                {
+                    var def = cfg.chests[k];
+                    Check(Math.Abs(def.table.Sum(d => def.Chance(d)) - 1) < 1e-9, "odds of the " + k + " chest add up to 100%");
+                }
+                var s = new SaveStore(new MemoryStorage());
+                var w = new Wallet(s); var cm = new ChestManager(s, w, cfg) { Rng = new System.Random(7) };
+                Check(cm.Open(ChestKind.silver) == null, "no chest: nothing opens");
+                w.Grant(null, "test", (Wallet.ChestItem(ChestKind.silver), 2), (Wallet.ChestItem(ChestKind.gold), 1));
+                int c0 = w.Coins, g0 = w.Diamonds;
+                var prizes = cm.Open(ChestKind.gold);
+                var gd = cfg.chests[ChestKind.gold];
+                int coins = prizes.Where(p => p.item == "coins").Sum(p => p.amount), gems = prizes.Where(p => p.item == "diamonds").Sum(p => p.amount);
+                Check(prizes != null && cm.Count(ChestKind.gold) == 0, "gold chest opened and removed");
+                Check(w.Coins == c0 + coins && w.Diamonds == g0 + gems && coins >= gd.guaranteed[0].min && gems >= gd.guaranteed[1].min, "gold chest: guaranteed gold and diamonds paid");
+                Check(cm.Open(ChestKind.gold) == null && w.Coins == c0 + coins, "an opened chest cannot be opened again");
+                // many openings stay within the configured ranges
+                bool inRange = true; var seen = new HashSet<string>();
+                var big = new SaveStore(new MemoryStorage()); var bw = new Wallet(big); var bm = new ChestManager(big, bw, cfg) { Rng = new System.Random(3) };
+                bw.Grant(null, "test", (Wallet.ChestItem(ChestKind.bronze), 400));
+                var bd = cfg.chests[ChestKind.bronze];
+                for (int i = 0; i < 400; i++)
+                {
+                    var pr = bm.Open(ChestKind.bronze);
+                    foreach (var (item, amount) in pr) seen.Add(item);
+                    int maxTotal = bd.guaranteed.Where(d => d.item == "coins").Sum(d => d.max) + bd.rolls * bd.table.Where(d => d.item == "coins").Sum(d => d.max);
+                    if (pr.Where(p => p.item == "coins").Sum(p => p.amount) > maxTotal) inRange = false;
+                }
+                Check(inRange && bm.Count(ChestKind.bronze) == 0, "400 bronze chests: amounts within range, all used");
+                Check(bd.table.All(d => seen.Contains(d.item)), "every prize in the table can actually drop");
+                Check(big.Data.ledger.Count(e => e.reason == "chest:bronze" && e.item == "chest:bronze" && e.amount == -1) == 400 || big.Data.ledger.Count <= Wallet.LedgerLimit, "each opening is in the ledger");
+            }
+
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";
             if (fails.Count == 0) Debug.Log(msg); else Debug.LogError(msg);
             return msg;

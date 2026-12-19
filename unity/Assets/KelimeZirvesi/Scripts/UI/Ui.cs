@@ -110,7 +110,7 @@ namespace KelimeZirvesi.UI
             b.style.justifyContent = Justify.Center;
             b.style.paddingBottom = size * 0.1f;   // the art's bottom lip
             b.Add(Icon(icon, size * 0.5f, Color.white));
-            b.AddManipulator(new Clickable(() => { Press(b); onClick(); }));
+            b.AddManipulator(new Clickable(() => { Press(b); onClick?.Invoke(); }));
             col.Add(b);
             if (!string.IsNullOrEmpty(caption))
             {
@@ -129,7 +129,7 @@ namespace KelimeZirvesi.UI
             b.style.justifyContent = Justify.Center;
             b.style.paddingBottom = height * 0.14f;
             b.Add(Text(text, height * 0.36f, Color.white, 5));
-            b.AddManipulator(new Clickable(() => { Press(b); onClick(); }));
+            b.AddManipulator(new Clickable(() => { Press(b); onClick?.Invoke(); }));
             return b;
         }
 

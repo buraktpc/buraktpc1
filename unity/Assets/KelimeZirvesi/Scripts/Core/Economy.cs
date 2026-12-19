@@ -17,6 +17,19 @@ namespace KelimeZirvesi.Core
 
     public class HintPrice { public int coins, diamonds; }
 
+    /// One possible chest prize: `weight` decides its chance, the amount is drawn from min..max.
+    public class ChestDrop { public string item; public int min, max, weight; }
+    /// A chest: fixed prizes always inside, then `rolls` draws from `table`.
+    public class ChestDef
+    {
+        public List<ChestDrop> guaranteed = new List<ChestDrop>();
+        public List<ChestDrop> table = new List<ChestDrop>();
+        public int rolls;
+        public int TotalWeight => table.Sum(d => Math.Max(0, d.weight));
+        /// Chance of one draw landing on `drop`, 0..1.
+        public double Chance(ChestDrop drop) => TotalWeight <= 0 ? 0 : Math.Max(0, drop.weight) / (double)TotalWeight;
+    }
+
     /// A quest template: reach `target` of `kind` to earn `amount` of `item`.
     public class QuestDef { public string kind, item = "coins"; public int target, amount; }
 
@@ -90,6 +103,49 @@ namespace KelimeZirvesi.Core
         /// Extra reward for finishing all three daily quests.
         public string dailyAllItem = "diamonds"; public int dailyAllAmount = 3;
 
+        /// Chest contents and odds (shown to the player before opening).
+        public Dictionary<ChestKind, ChestDef> chests = new Dictionary<ChestKind, ChestDef>
+        {
+            [ChestKind.bronze] = new ChestDef
+            {
+                guaranteed = { new ChestDrop { item = "coins", min = 50, max = 100 } },
+                rolls = 2,
+                table =
+                {
+                    new ChestDrop { item = "coins", min = 30, max = 80, weight = 50 },
+                    new ChestDrop { item = "hint:bulb", min = 1, max = 1, weight = 25 },
+                    new ChestDrop { item = "hint:compass", min = 1, max = 1, weight = 15 },
+                    new ChestDrop { item = "diamonds", min = 1, max = 2, weight = 10 },
+                },
+            },
+            [ChestKind.silver] = new ChestDef
+            {
+                guaranteed = { new ChestDrop { item = "coins", min = 100, max = 200 } },
+                rolls = 3,
+                table =
+                {
+                    new ChestDrop { item = "coins", min = 50, max = 150, weight = 40 },
+                    new ChestDrop { item = "hint:bulb", min = 1, max = 2, weight = 20 },
+                    new ChestDrop { item = "hint:magnifier", min = 1, max = 1, weight = 15 },
+                    new ChestDrop { item = "hint:compass", min = 1, max = 2, weight = 10 },
+                    new ChestDrop { item = "diamonds", min = 2, max = 5, weight = 15 },
+                },
+            },
+            [ChestKind.gold] = new ChestDef
+            {
+                guaranteed = { new ChestDrop { item = "coins", min = 250, max = 400 }, new ChestDrop { item = "diamonds", min = 5, max = 10 } },
+                rolls = 4,
+                table =
+                {
+                    new ChestDrop { item = "coins", min = 100, max = 300, weight = 30 },
+                    new ChestDrop { item = "hint:magnifier", min = 1, max = 2, weight = 20 },
+                    new ChestDrop { item = "hint:hammer", min = 1, max = 1, weight = 15 },
+                    new ChestDrop { item = "hint:bulb", min = 2, max = 3, weight = 15 },
+                    new ChestDrop { item = "diamonds", min = 5, max = 15, weight = 20 },
+                },
+            },
+        };
+
         /// How many rungs the magnifier opens a letter on.
         public int magnifierRungs = 3;
 
@@ -148,6 +204,35 @@ namespace KelimeZirvesi.Core
                         catch { }
                 return list.Count >= 3 && list.All(x => x.kind != null && x.target > 0 && x.amount > 0) && list.Select(x => x.kind).Distinct().Count() >= 3 ? list : d;
             }
+            if (r.TryGetValue("chests", out var chv) && chv is Dictionary<string, object> chd)
+                foreach (var kv in chd)
+                {
+                    if (!Enum.TryParse(kv.Key, out ChestKind kind) || !(kv.Value is Dictionary<string, object> cd)) continue;
+                    List<ChestDrop> Drops(string k)
+                    {
+                        var list = new List<ChestDrop>();
+                        if (cd.TryGetValue(k, out var lv) && lv is List<object> l)
+                            foreach (var o in l)
+                                if (o is Dictionary<string, object> dd)
+                                    try
+                                    {
+                                        list.Add(new ChestDrop
+                                        {
+                                            item = dd["item"] as string,
+                                            min = Convert.ToInt32(dd["min"], CultureInfo.InvariantCulture),
+                                            max = Convert.ToInt32(dd["max"], CultureInfo.InvariantCulture),
+                                            weight = dd.TryGetValue("weight", out var wv) ? Convert.ToInt32(wv, CultureInfo.InvariantCulture) : 0,
+                                        });
+                                    }
+                                    catch { }
+                        return list;
+                    }
+                    var def = new ChestDef { guaranteed = Drops("guaranteed"), table = Drops("table") };
+                    try { def.rolls = Convert.ToInt32(cd["rolls"], CultureInfo.InvariantCulture); } catch { def.rolls = 0; }
+                    bool ok = def.guaranteed.Concat(def.table).All(d => d.item != null && d.min > 0 && d.max >= d.min)
+                              && (def.rolls == 0 || (def.table.Count > 0 && def.TotalWeight > 0)) && def.guaranteed.Count + def.rolls > 0;
+                    if (ok) c.chests[kind] = def;
+                }
             c.dailyQuests = Quests("dailyQuests", c.dailyQuests);
             c.weeklyQuests = Quests("weeklyQuests", c.weeklyQuests);
             if (r.TryGetValue("loginResetOnMiss", out var rm) && rm is bool rb) c.loginResetOnMiss = rb;
@@ -244,6 +329,28 @@ namespace KelimeZirvesi.Core
             return true;
         }
         public bool Spend(Currency c, int amount, string reason) => Spend(c.ToString(), amount, reason);
+
+        /// Pays `cost` of `payItem` and receives every part in one save update: all or nothing.
+        public bool Trade(string reason, string payItem, int cost, params (string item, int amount)[] parts)
+        {
+            if (cost <= 0 || parts.Length == 0 || parts.Any(p => p.amount <= 0)) return false;
+            int payBefore = Read(D, payItem);
+            if (payBefore < cost) return false;
+            var changes = new List<(string, int, int)> { (payItem, payBefore, payBefore - cost) };
+            store.Update(d =>
+            {
+                Write(d, payItem, payBefore - cost); Log(d, payItem, -cost, payBefore - cost, reason, null);
+                foreach (var (item, amount) in parts)
+                {
+                    int before = Read(d, item);
+                    int after = (int)Math.Min(int.MaxValue, (long)before + amount);
+                    Write(d, item, after); Log(d, item, amount, after, reason, null);
+                    changes.Add((item, before, after));
+                }
+            });
+            foreach (var (item, a, b) in changes) Changed?.Invoke(item, a, b);
+            return true;
+        }
 
         /// Pays `cost` of `payItem` and receives `amount` of `getItem` in one save update:
         /// both happen or neither does.
@@ -453,6 +560,67 @@ namespace KelimeZirvesi.Core
             store.Update(x => { if (config.dailyAllItem == "diamonds") x.stats.diamondsEarned += config.dailyAllAmount; });
             Changed?.Invoke();
             return true;
+        }
+    }
+
+    /// ChestManager: opens a chest from the inventory. The prizes are drawn first, then the chest is
+    /// taken and the prizes given in one save update (Wallet.Trade): a chest can never be opened
+    /// twice or vanish without its prizes. The odds are in the config and shown to the player.
+    public class ChestManager
+    {
+        readonly SaveStore store;
+        readonly Wallet wallet;
+        readonly EconomyConfig config;
+        public Random Rng = new Random();
+
+        public ChestManager(SaveStore store, Wallet wallet, EconomyConfig config) { this.store = store; this.wallet = wallet; this.config = config; }
+
+        public int Count(ChestKind k) => wallet.Read(Wallet.ChestItem(k));
+        public ChestDef Def(ChestKind k) => config.chests.TryGetValue(k, out var d) ? d : null;
+
+        /// The prizes of one opening (not yet paid). Same items are added together.
+        public List<(string item, int amount)> Roll(ChestKind k)
+        {
+            var def = Def(k);
+            var got = new List<(string item, int amount)>();
+            if (def == null) return got;
+            void Add(ChestDrop d)
+            {
+                int n = d.min >= d.max ? d.min : Rng.Next(d.min, d.max + 1);
+                int i = got.FindIndex(g => g.item == d.item);
+                if (i >= 0) got[i] = (d.item, got[i].amount + n); else got.Add((d.item, n));
+            }
+            foreach (var d in def.guaranteed) Add(d);
+            int total = def.TotalWeight;
+            for (int r = 0; r < def.rolls && total > 0; r++)
+            {
+                int pick = Rng.Next(total);
+                foreach (var d in def.table)
+                {
+                    int w = Math.Max(0, d.weight);
+                    if (pick < w) { Add(d); break; }
+                    pick -= w;
+                }
+            }
+            return got;
+        }
+
+        /// Opens one chest of kind `k`. Returns the prizes, or null when there is no such chest.
+        public List<(string item, int amount)> Open(ChestKind k)
+        {
+            if (Count(k) <= 0) return null;
+            var prizes = Roll(k);
+            if (prizes.Count == 0) return null;
+            if (!wallet.Trade("chest:" + k, Wallet.ChestItem(k), 1, prizes.ToArray())) return null;
+            store.Update(d =>
+            {
+                foreach (var (item, amount) in prizes)
+                {
+                    if (item == "coins") d.stats.coinsEarned += amount;
+                    if (item == "diamonds") d.stats.diamondsEarned += amount;
+                }
+            });
+            return prizes;
         }
     }
 

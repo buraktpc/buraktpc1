@@ -227,7 +227,8 @@
       "noHint": "İpucusuz bonus",
       "threeStars": "Üç yıldız bonusu",
       "milestone": "Kilometre taşı",
-      "freeHint": "Ücretsiz ipucu"
+      "freeHint": "Ücretsiz ipucu",
+      "chest": "Sandıktan"
     },
     "item": {
       "hint_bulb": "Ampul",
@@ -237,7 +238,9 @@
       "hint_shuffle": "Karma",
       "chest_bronze": "Bronz sandık",
       "chest_silver": "Gümüş sandık",
-      "chest_gold": "Altın sandık"
+      "chest_gold": "Altın sandık",
+      "coins": "Altın",
+      "diamonds": "Elmas"
     },
     "hint": {
       "bulb": "Ampul",
@@ -274,7 +277,8 @@
       "claimed": "Bugünkü ödülünü aldın. Yarın yine gel!",
       "clockBack": "Cihaz saati geri alınmış görünüyor. Ödül, saat düzelince açılır.",
       "note": "Her gün bir kare açılır. 7. günden sonra takvim başa döner.",
-      "chestSoon": "Sandık açma bir sonraki güncellemede geliyor; sandığın envanterinde saklanır."
+      "chestSoon": "Sandık açma bir sonraki güncellemede geliyor; sandığın envanterinde saklanır.",
+      "chestHere": "Sandığını mağazadaki Sandıklarım bölümünden açabilirsin."
     },
     "quest": {
       "title": "Görevler",
@@ -293,6 +297,18 @@
         "nohint": "{n} bölümü ipucusuz bitir",
         "hints": "{n} ipucu kullan"
       }
+    },
+    "chest": {
+      "title": "Sandıklarım",
+      "open": "Aç",
+      "odds": "Olasılıklar",
+      "oddsTitle": "Sandıktan ne çıkar?",
+      "guaranteed": "Her zaman içinde",
+      "rolls": "Ayrıca {n} çekiliş; her çekilişte:",
+      "none": "Sandıklar kilometre taşlarından ve 7. gün ödülünden gelir.",
+      "tap": "Sandık açılıyor…",
+      "opened": "Sandık açıldı!",
+      "owned": "Sende: {n}"
     }
   }
 }

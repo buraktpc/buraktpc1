@@ -180,5 +180,132 @@
     }
   ],
   "dailyAllItem": "diamonds",
-  "dailyAllAmount": 3
+  "dailyAllAmount": 3,
+  "chests": {
+    "bronze": {
+      "guaranteed": [
+        {
+          "item": "coins",
+          "min": 50,
+          "max": 100
+        }
+      ],
+      "rolls": 2,
+      "table": [
+        {
+          "item": "coins",
+          "min": 30,
+          "max": 80,
+          "weight": 50
+        },
+        {
+          "item": "hint:bulb",
+          "min": 1,
+          "max": 1,
+          "weight": 25
+        },
+        {
+          "item": "hint:compass",
+          "min": 1,
+          "max": 1,
+          "weight": 15
+        },
+        {
+          "item": "diamonds",
+          "min": 1,
+          "max": 2,
+          "weight": 10
+        }
+      ]
+    },
+    "silver": {
+      "guaranteed": [
+        {
+          "item": "coins",
+          "min": 100,
+          "max": 200
+        }
+      ],
+      "rolls": 3,
+      "table": [
+        {
+          "item": "coins",
+          "min": 50,
+          "max": 150,
+          "weight": 40
+        },
+        {
+          "item": "hint:bulb",
+          "min": 1,
+          "max": 2,
+          "weight": 20
+        },
+        {
+          "item": "hint:magnifier",
+          "min": 1,
+          "max": 1,
+          "weight": 15
+        },
+        {
+          "item": "hint:compass",
+          "min": 1,
+          "max": 2,
+          "weight": 10
+        },
+        {
+          "item": "diamonds",
+          "min": 2,
+          "max": 5,
+          "weight": 15
+        }
+      ]
+    },
+    "gold": {
+      "guaranteed": [
+        {
+          "item": "coins",
+          "min": 250,
+          "max": 400
+        },
+        {
+          "item": "diamonds",
+          "min": 5,
+          "max": 10
+        }
+      ],
+      "rolls": 4,
+      "table": [
+        {
+          "item": "coins",
+          "min": 100,
+          "max": 300,
+          "weight": 30
+        },
+        {
+          "item": "hint:magnifier",
+          "min": 1,
+          "max": 2,
+          "weight": 20
+        },
+        {
+          "item": "hint:hammer",
+          "min": 1,
+          "max": 1,
+          "weight": 15
+        },
+        {
+          "item": "hint:bulb",
+          "min": 2,
+          "max": 3,
+          "weight": 15
+        },
+        {
+          "item": "diamonds",
+          "min": 5,
+          "max": 15,
+          "weight": 20
+        }
+      ]
+    }
+  }
 }
