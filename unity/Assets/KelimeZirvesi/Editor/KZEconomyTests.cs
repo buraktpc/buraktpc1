@@ -1,6 +1,7 @@
 // Menu: Kelime Zirvesi > Ekonomi Testlerini Çalıştır. Checks the economy rules on an in-memory save
 // (and a temporary folder for the file save), never on the player's real save.
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using KelimeZirvesi.Core;
@@ -108,6 +109,35 @@ namespace KelimeZirvesi.EditorTools
                     Check(s3.Data.stars[Lang.tr].ContainsKey(5), "corrupt save: backup restores progress");
                 }
                 finally { Directory.Delete(dir, true); }
+            }
+
+            // 5. hint effects and the in-game shop
+            {
+                var lv = new LevelData { id = 1, letters = new[] { "k", "a", "l", "e", "m" }, words = new[] { "kal", "kale", "kalem" }, bonus = new string[0], hearts = 3 };
+                var g = new LadderGame(lv, Lang.tr);
+                var mag = g.RevealAcross(cfg.magnifierRungs);
+                Check(mag.Count == 3 && mag.Select(x => x.index).Distinct().Count() == 3 && g.HintsUsed == 1, "magnifier: one letter on each of 3 rungs, one hint");
+                Check(mag.All(x => g.Revealed[x.index].Count == 1), "magnifier reveals exactly one letter per rung");
+                var ham = g.AutoComplete();
+                Check(ham != null && ham.index == 0 && g.Found[0] && g.Active == 1, "hammer solves the active rung");
+                var ham2 = g.AutoComplete();
+                Check(ham2 != null && ham2.index == 1 && g.FoundCount == 2, "a second hammer solves the next rung, never the same one");
+                var sg = g.Suggest();
+                Check(sg != null && sg.index == 2 && sg.wheelSlot >= 0 && lv.letters[sg.wheelSlot] == sg.letter, "compass points at a wheel letter of the active word");
+
+                var s = new SaveStore(new MemoryStorage());
+                var w = new Wallet(s); var shop = new Shop(w, cfg); var h = new HintInventory(w, cfg);
+                s.Update(d => { d.coins = 100; d.diamonds = 30; });
+                var pack = cfg.coinPacks[0];
+                int led = w.Ledger.Count;
+                Check(shop.BuyCoins(pack.id) && w.Coins == 100 + pack.coins && w.Diamonds == 30 - pack.diamonds && w.Ledger.Count == led + 2, "gold pack: diamonds paid, gold received, both in the ledger");
+                Check(!shop.BuyCoins(pack.id) && w.Coins == 100 + pack.coins && w.Diamonds == 30 - pack.diamonds, "gold pack without enough diamonds: nothing changes");
+                Check(!shop.BuyCoins("nope"), "unknown pack refused");
+                int c0 = w.Coins, m0 = h.Count(HintType.magnifier);
+                Check(shop.BuyHint(HintType.magnifier, Currency.coins) && w.Coins == c0 - cfg.Price(HintType.magnifier).coins && h.Count(HintType.magnifier) == m0 + 1, "hint bought into the inventory");
+                Check(!shop.BuyHint(HintType.shuffle, Currency.coins), "shuffle is free and not sold");
+                s.Update(d => d.coins = 10);
+                Check(!shop.BuyHint(HintType.hammer, Currency.coins) && w.Coins == 10 && h.Count(HintType.hammer) == 0, "hint without enough gold: nothing changes");
             }
 
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";

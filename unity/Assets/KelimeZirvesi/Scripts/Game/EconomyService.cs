@@ -70,6 +70,7 @@ namespace KelimeZirvesi.Game
         public SaveStore Store { get; private set; }
         public Wallet Wallet { get; private set; }
         public HintInventory Hints { get; private set; }
+        public Shop Shop { get; private set; }
         public RewardManager Rewards { get; private set; }
         public EconomyConfig Config { get; private set; }
 
@@ -81,6 +82,7 @@ namespace KelimeZirvesi.Game
             Store = new SaveStore(new FileSaveStorage(Application.persistentDataPath));
             Wallet = new Wallet(Store);
             Hints = new HintInventory(Wallet, Config);
+            Shop = new Shop(Wallet, Config);
             Rewards = new RewardManager(Store, Wallet, Config);
             Store.Changed += () => { if (flushAt < 0) flushAt = Time.unscaledTime + 0.5f; };
         }

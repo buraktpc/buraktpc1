@@ -17,6 +17,9 @@ namespace KelimeZirvesi.Core
 
     public class HintPrice { public int coins, diamonds; }
 
+    /// A shop offer paid with in-game currency (never real money: that needs a store purchase).
+    public class CoinPack { public string id; public int coins, diamonds; }
+
     public class EconomyConfig
     {
         public int levelCoins = 20, levelCoinsPer10 = 2, replayCoins = 5;
@@ -35,6 +38,17 @@ namespace KelimeZirvesi.Core
             [HintType.compass] = new HintPrice { coins = 15, diamonds = 1 },
             [HintType.shuffle] = new HintPrice { coins = 0, diamonds = 0 },
         };
+
+        /// Gold bought with diamonds in the shop.
+        public List<CoinPack> coinPacks = new List<CoinPack>
+        {
+            new CoinPack { id = "coins_s", coins = 500, diamonds = 25 },
+            new CoinPack { id = "coins_m", coins = 1500, diamonds = 70 },
+            new CoinPack { id = "coins_l", coins = 4000, diamonds = 170 },
+            new CoinPack { id = "coins_xl", coins = 10000, diamonds = 400 },
+        };
+        /// How many rungs the magnifier opens a letter on.
+        public int magnifierRungs = 3;
 
         public HintPrice Price(HintType t) => hintPrices.TryGetValue(t, out var p) ? p : new HintPrice();
 
@@ -68,6 +82,20 @@ namespace KelimeZirvesi.Core
                             coins = p.TryGetValue("coins", out var pc) ? Convert.ToInt32(pc, CultureInfo.InvariantCulture) : 0,
                             diamonds = p.TryGetValue("diamonds", out var pd) ? Convert.ToInt32(pd, CultureInfo.InvariantCulture) : 0,
                         };
+            c.magnifierRungs = I("magnifierRungs", c.magnifierRungs);
+            if (r.TryGetValue("coinPacks", out var cp) && cp is List<object> packs)
+            {
+                var list = new List<CoinPack>();
+                foreach (var o in packs)
+                    if (o is Dictionary<string, object> p && p.TryGetValue("id", out var id))
+                        list.Add(new CoinPack
+                        {
+                            id = id as string,
+                            coins = p.TryGetValue("coins", out var pc) ? Convert.ToInt32(pc, CultureInfo.InvariantCulture) : 0,
+                            diamonds = p.TryGetValue("diamonds", out var pd) ? Convert.ToInt32(pd, CultureInfo.InvariantCulture) : 0,
+                        });
+                if (list.Count > 0 && list.All(x => x.coins > 0 && x.diamonds > 0)) c.coinPacks = list;
+            }
             return c;
         }
     }
@@ -132,6 +160,24 @@ namespace KelimeZirvesi.Core
         }
         public bool Spend(Currency c, int amount, string reason) => Spend(c.ToString(), amount, reason);
 
+        /// Pays `cost` of `payItem` and receives `amount` of `getItem` in one save update:
+        /// both happen or neither does.
+        public bool Exchange(string reason, string payItem, int cost, string getItem, int amount)
+        {
+            if (cost < 0 || amount <= 0 || payItem == getItem) return false;
+            int payBefore = Read(D, payItem), getBefore = Read(D, getItem);
+            if (payBefore < cost) return false;
+            int getAfter = (int)Math.Min(int.MaxValue, (long)getBefore + amount);
+            store.Update(d =>
+            {
+                Write(d, payItem, payBefore - cost); Log(d, payItem, -cost, payBefore - cost, reason, null);
+                Write(d, getItem, getAfter); Log(d, getItem, amount, getAfter, reason, null);
+            });
+            Changed?.Invoke(payItem, payBefore, payBefore - cost);
+            Changed?.Invoke(getItem, getBefore, getAfter);
+            return true;
+        }
+
         public static string HintItem(HintType t) => "hint:" + t;
         public static string ChestItem(ChestKind k) => "chest:" + k;
 
@@ -180,6 +226,34 @@ namespace KelimeZirvesi.Core
         }
 
         public bool CanAfford(HintType t, Currency c) => wallet.Get(c) >= (c == Currency.coins ? Price(t).coins : Price(t).diamonds);
+    }
+
+    /// In-game shop: everything here is paid with coins or diamonds the player already has.
+    /// Real-money products (diamond packs, starter pack, remove ads) need a store purchase
+    /// and are not sold here.
+    public class Shop
+    {
+        readonly Wallet wallet;
+        readonly EconomyConfig config;
+        public Shop(Wallet wallet, EconomyConfig config) { this.wallet = wallet; this.config = config; }
+
+        public IReadOnlyList<CoinPack> CoinPacks => config.coinPacks;
+
+        public bool BuyCoins(string packId)
+        {
+            var p = config.coinPacks.FirstOrDefault(x => x.id == packId);
+            return p != null && wallet.Exchange("shop:" + p.id, "diamonds", p.diamonds, "coins", p.coins);
+        }
+
+        /// Buys `count` hints into the inventory at the per-hint price.
+        public bool BuyHint(HintType t, Currency c, int count = 1)
+        {
+            if (t == HintType.shuffle || count <= 0) return false;
+            var p = config.Price(t);
+            int each = c == Currency.coins ? p.coins : p.diamonds;
+            if (each <= 0) return false;
+            return wallet.Exchange("shop:" + t, c.ToString(), (int)Math.Min(int.MaxValue, (long)each * count), Wallet.HintItem(t), count);
+        }
     }
 
     /// One line of the level-complete reward screen.

@@ -107,6 +107,29 @@ namespace KelimeZirvesi.Core
             return null;
         }
 
+        /// Magnifier: one hidden letter in each unsolved rung (the active one first), at most `rungs`.
+        /// Counts as a single hint. Returns an empty list when nothing is left to reveal.
+        public List<Reveal> RevealAcross(int rungs)
+        {
+            var list = new List<Reveal>();
+            int active = Active;
+            if (active < 0) return list;
+            var order = Enumerable.Range(0, Words.Length).Where(i => !Found[i]).OrderBy(i => i == active ? -1 : i).Take(Math.Max(1, rungs)).ToList();
+            foreach (int index in order)
+            {
+                if (Found[index]) continue;
+                var hidden = Enumerable.Range(0, Words[index].Length).Where(p => !Revealed[index].Contains(p)).ToList();
+                if (hidden.Count == 0) continue;
+                int pos = hidden[(hidden.Count - 1) / 2];   // from the middle: a different letter than the bulb gives
+                Revealed[index].Add(pos);
+                var r = new Reveal { index = index, pos = pos };
+                if (Revealed[index].Count == Words[index].Length) r.solved = Solve(index);
+                list.Add(r);
+            }
+            if (list.Count > 0) HintsUsed++;
+            return list;
+        }
+
         public Reveal RevealFirst()
         {
             int index = Active;

@@ -1,7 +1,7 @@
 # Kelime Zirvesi: ekonomi, ödül ve mağaza planı
 
-Durum: **1–3. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri).
-Sıradaki sistem 4: mağaza arayüzü.
+Durum: **1–4. sistemler bitti ve test edildi** (cüzdan, bölüm ödülleri, ücretsiz ipucu envanteri, ipuçları + oyun içi mağaza).
+Sıradaki sistem 5: günlük giriş takvimi.
 
 ## Teknik analiz (mevcut proje)
 
@@ -26,8 +26,9 @@ Sıradaki sistem 4: mağaza arayüzü.
 | RewardManager | `Core/Economy.cs` → `RewardManager` | bitti (bölüm, bonus kelime, kilometre taşları) |
 | HintInventory | `Core/Economy.cs` → `HintInventory` | bitti |
 | EconomySaveSystem | `Game/EconomyService.cs` → `FileSaveStorage` + `EconomyService` | bitti |
-| BoosterManager | 5 ipucu türü, `HintInventory` üzerinde | sistem 4 |
-| ShopManager, IAPManager | Unity IAP (`com.unity.purchasing`) | sistem 4 ve 8 |
+| BoosterManager | 4 ipucu (ampul, büyüteç, çekiç, pusula) + ücretsiz karıştır, `HintInventory` + `LadderGame` | bitti |
+| ShopManager | `Core/Economy.cs` → `Shop` (elmasla altın, altın/elmasla ipucu) | bitti |
+| IAPManager | Unity IAP (`com.unity.purchasing`) | sistem 8 |
 | DailyRewardManager | mevcut `Progression` giriş takvimi + yeni 7 günlük ödül listesi | sistem 5 |
 | DailyQuestManager, WeeklyQuestManager | mevcut günlük görevler + haftalık havuz | sistem 6 |
 | ChestManager | sandıklar envanterde birikiyor (`chest:silver`, `chest:gold`) | sistem 7 (açma ekranı) |
@@ -64,7 +65,8 @@ Sıradaki sistem 4: mağaza arayüzü.
 | Her 10 bölüm | 1 gümüş sandık + 1 çekiç |
 | Her 25 bölüm | 10 elmas + 1 altın sandık (o bölümde 5'lik elmas ayrıca verilmez) |
 | Günlük giriş | 150 altın (sistem 5) |
-| İpucu fiyatı | ampul 25 altın / 2 elmas, büyüteç 60/5, çekiç 90/8, pusula 15/1, karma ücretsiz |
+| İpucu fiyatı | ampul 25 altın / 2 elmas, büyüteç 60/5, çekiç 90/8, pusula 15/1, karıştır ücretsiz |
+| Altın paketi (elmasla) | 500 = 25, 1.500 = 70, 4.000 = 170, 10.000 = 400 elmas |
 | Yeni oyuncu | 100 altın, 5 elmas, 3 ampul |
 
 Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oynamak yalnızca tekrar ödülünü verir.
@@ -85,18 +87,30 @@ Kilometre taşları yalnızca bölümün **ilk** bitişinde verilir. Tekrar oyna
    - İpucu önce ücretsiz haktan düşer. Hak yoksa satın alma penceresi açılır (altın veya elmas).
      Para ancak ipucu gerçekten bir harf açtıysa düşer.
 
+4. **İpuçları ve oyun içi mağaza:**
+   - İpucu düğmesi çarkın üstünde dört ipuçlu bir tepsi açar. Rozet toplam ücretsiz hakkı gösterir.
+     - **Ampul:** sıradaki kelimenin bir harfini açar.
+     - **Büyüteç:** sıradaki üç basamakta birer harf açar (ortadan).
+     - **Çekiç:** sıradaki basamağı tamamen çözer. Hep çözülmemiş basamağa vurur, aynı basamağı iki kez tamamlamaz.
+     - **Pusula:** çarkta sıradaki harfi altınla işaretler.
+     - **Karıştır:** ücretsiz, ayrı düğme.
+   - Ücretsiz hak yoksa ipucunun penceresi açılır: altınla veya elmasla al. Etkisi olmayan ipucundan para alınmaz.
+   - Altın veya elmas sayacına dokununca mağaza açılır: elmasla altın paketleri, altın veya elmasla ipucu.
+     Ödeme ve alınan ürün tek kayıtta birlikte yazılır (`Wallet.Exchange`): ya ikisi olur ya hiçbiri.
+   - Mağazadaki "Elmas paketleri" bölümü yalnızca bilgi verir: gerçek parayla satın alma bağlı değil, düğme yok.
+
 **Test:**
-- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 29/29 geçti.
+- **Kelime Zirvesi > Ekonomi Testlerini Çalıştır:** 40/40 geçti.
   - Çift ödül yok, eksi bakiye yok, ücretsiz ipucu önce kullanılıyor.
   - Kilometre taşları doğru veriliyor.
   - Kayıt yeniden açılınca bakiye, ipucu, anahtar ve işlem kaydı korunuyor; bozuk kayıt yedekten dönüyor.
+  - Büyüteç 3 basamakta birer harf açıyor; çekiç aynı basamağı iki kez çözmüyor; pusula çarktaki harfi buluyor.
+  - Mağaza: yetmeyen bakiyede hiçbir şey değişmiyor, ödeme ve ürün birlikte kaydediliyor.
 - Play modunda bölüm 1 bitti, 40 altın uçarak eklendi. 3 ampul kullanıldı, 4.'sü 25 altınla satın alındı.
+- Play modunda büyüteç ve pusula ücretsiz haktan, çekiç 90 altınla kullanıldı; mağaza açıldı.
 
 ## Sıradaki sistemler ve gerekenler
 
-4. **İpucu/güçlendirici arayüzü + mağaza ekranı:** büyüteç (seçilen basamağı açar), çekiç (aktif basamağı tamamlar,
-   aynı basamağı iki kez tamamlamaz), pusula (kelime anlamı/kategori verisi gerekiyor), mağaza sekmeleri
-   (elmas, altın, başlangıç paketi, kostüm, ipucu, reklamları kaldır, ücretsiz günlük ödül).
 5. **Günlük giriş takvimi:** 7 kart, elle toplama.
    - Cihaz saati geri alınırsa ödül verilmez: son görülen tarih saklanır, geri giden saat reddedilir.
    - Kesin doğrulama için sunucu saati gerekir (UGS veya kendi sunucu).

@@ -1,8 +1,9 @@
 // Play screen: real levels played with the letter wheel in the portrait layout.
 // With a WorldStage (stage 4) the middle zone shows the 3D word tower and the climber;
 // without one it falls back to the stage 3 rows of letter boxes.
-// Economy: the HUD shows coins and diamonds from the Wallet (always in sync), hints are taken from
-// the free hint inventory first and can then be bought, and a won level opens the reward screen.
+// Economy: the HUD shows coins and diamonds from the Wallet (always in sync); the hint button opens a
+// tray of four hints (free ones first, then bought); the gold and diamond counters open the shop;
+// a won level opens the reward screen.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -52,7 +53,7 @@ namespace KelimeZirvesi.Game
         LadderGame game;
         LetterWheel wheel;
         Label title, hearts, preview, toast, coinLabel, gemLabel, hintCount;
-        VisualElement ladder, overlay, previewBox, coinPill, gemPill, hintBadge, hintPrice;
+        VisualElement ladder, overlay, previewBox, coinPill, gemPill, hintBadge, hintPrice, hintTray;
         readonly List<List<Label>> cells = new List<List<Label>>();
         readonly System.Random rng = new System.Random();
         float toastUntil;
@@ -118,6 +119,21 @@ namespace KelimeZirvesi.Game
             var heartPill = Counter("heart", out hearts, 130);
             gemPill.style.marginLeft = heartPill.style.marginLeft = 26;
             hud.Add(coinPill); hud.Add(gemPill); hud.Add(heartPill);
+            // tapping the gold or diamond counter opens the shop
+            foreach (var pill in new[] { coinPill, gemPill })
+            {
+                var plus = new VisualElement().Image("btn_green");
+                plus.style.position = Position.Absolute;
+                plus.style.width = plus.style.height = 44;
+                plus.style.right = -10; plus.style.bottom = 0;
+                plus.style.justifyContent = Justify.Center;
+                plus.style.paddingBottom = 4;
+                plus.Add(Ui.Text("+", 38, Color.white, 3, GoodDark));
+                plus.pickingMode = PickingMode.Ignore;
+                pill.Add(plus);
+                var target = pill;
+                pill.AddManipulator(new Clickable(() => { Ui.Press(target); ShowShop(); }));
+            }
 
             // World: the ladder rows (only without the 3D stage)
             ladder = new VisualElement { name = "ladder" };
@@ -169,6 +185,8 @@ namespace KelimeZirvesi.Game
             row.Add(wheel);
             row.Add(HintButton());
             c.Add(row);
+            hintTray = BuildHintTray();
+            c.Add(hintTray);
 
             overlay = new VisualElement { name = "overlay" };
             overlay.style.position = Position.Absolute;
@@ -215,7 +233,7 @@ namespace KelimeZirvesi.Game
 
         VisualElement HintButton()
         {
-            var col = Ui.IconButton(iconHint, null, "round_gold", UseHint, 150);
+            var col = Ui.IconButton(iconHint, null, "round_gold", ToggleHintTray, 150);
             var button = col[0];
             // free-hint count badge (top right) or, with none left, the coin price underneath
             hintBadge = new VisualElement().Image("badge");
@@ -270,19 +288,13 @@ namespace KelimeZirvesi.Game
         void RefreshHintButton()
         {
             if (hintBadge == null) return;
-            int free = eco.Hints.Count(HintType.bulb);
+            int free = 0;
+            foreach (var t in TrayHints) free += eco.Hints.Count(t);
             hintBadge.style.display = free > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             hintCount.text = free.ToString();
             hintPrice.Clear();
-            if (free > 0)
-            {
-                hintPrice.Add(Ui.Text(Strings.Get("hint"), 34, Color.white, 4));
-                return;
-            }
-            hintPrice.Add(Ui.Icon("coin", 40));
-            var price = Ui.Text(eco.Hints.Price(HintType.bulb).coins.ToString(), 36, Color.white, 4);
-            price.style.marginLeft = 6;
-            hintPrice.Add(price);
+            hintPrice.Add(Ui.Text(Strings.Get("hint"), 34, Color.white, 4));
+            if (hintTray != null && hintTray.style.display == DisplayStyle.Flex) RefreshHintTray();
         }
 
         // ---------------- game ----------------
@@ -306,6 +318,7 @@ namespace KelimeZirvesi.Game
             else BuildLadder();
             SetPreview("");
             overlay.style.display = DisplayStyle.None;
+            CloseHintTray();
             holdHud = false;
             RefreshWallet(false);
             RefreshHud();
@@ -432,22 +445,156 @@ namespace KelimeZirvesi.Game
 
         // ---------------- hints ----------------
 
-        void UseHint()
+        static readonly HintType[] TrayHints = { HintType.bulb, HintType.magnifier, HintType.hammer, HintType.compass };
+
+        bool Playing => game != null && !game.Complete && !game.Failed && overlay.style.display != DisplayStyle.Flex;
+
+        /// The hint button opens a tray of the four hints above the wheel.
+        void ToggleHintTray()
         {
-            if (game.Complete || game.Failed || overlay.style.display == DisplayStyle.Flex) return;
-            if (game.Active < 0) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
-            if (eco.Hints.Count(HintType.bulb) > 0) ApplyBulb(null);
-            else ShowHintShop();
+            if (hintTray.style.display == DisplayStyle.Flex) { hintTray.style.display = DisplayStyle.None; return; }
+            if (!Playing) return;
+            RefreshHintTray();
+            hintTray.style.display = DisplayStyle.Flex;
+            Ui.PopIn(hintTray, 0.3f);
         }
 
-        /// Reveals a letter, then takes the hint: the free one, or the price in `pay`.
-        void ApplyBulb(Currency? pay)
+        void CloseHintTray() { if (hintTray != null) hintTray.style.display = DisplayStyle.None; }
+
+        VisualElement BuildHintTray()
         {
-            if (pay != null && !eco.Hints.CanAfford(HintType.bulb, pay.Value)) { Toast(Strings.Get("notEnough"), BadDark); return; }
-            var r = game.RevealLetter();
-            if (r == null) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
-            eco.Hints.Use(HintType.bulb, pay);   // cannot fail: checked above
+            var tray = new VisualElement().Skin("pill_white", 230, 96);
+            tray.name = "hintTray";
+            tray.style.position = Position.Absolute;
+            tray.style.left = 40; tray.style.right = 40;
+            tray.style.top = -250;
+            tray.style.height = 240;
+            tray.style.flexDirection = FlexDirection.Row;
+            tray.style.justifyContent = Justify.SpaceAround;
+            tray.style.alignItems = Align.Center;
+            tray.style.paddingLeft = tray.style.paddingRight = 30;
+            tray.style.paddingBottom = 14;
+            tray.style.display = DisplayStyle.None;
+            return tray;
+        }
+
+        void RefreshHintTray()
+        {
+            if (hintTray == null) return;
+            hintTray.Clear();
+            foreach (var t in TrayHints)
+            {
+                var type = t;
+                var slot = new VisualElement();
+                slot.style.alignItems = Align.Center;
+                slot.style.width = 210;
+                var disc = new VisualElement().Image("token_cream");
+                disc.style.width = disc.style.height = 140;
+                disc.style.alignItems = Align.Center; disc.style.justifyContent = Justify.Center;
+                disc.style.paddingBottom = 10;
+                disc.Add(Ui.Icon("hint_" + type, 104));
+                int n = eco.Hints.Count(type);
+                if (n > 0)
+                {
+                    var badge = new VisualElement().Image("badge");
+                    badge.style.position = Position.Absolute;
+                    badge.style.width = badge.style.height = 58;
+                    badge.style.right = -8; badge.style.top = -8;
+                    badge.style.justifyContent = Justify.Center;
+                    badge.Add(Ui.Text(n.ToString(), 32, Color.white, 3, BadDark));
+                    badge.pickingMode = PickingMode.Ignore;
+                    disc.Add(badge);
+                }
+                slot.Add(disc);
+                var cap = new VisualElement();
+                cap.style.flexDirection = FlexDirection.Row;
+                cap.style.alignItems = Align.Center;
+                cap.style.height = 52;
+                if (n > 0) cap.Add(Ui.Text(Strings.Get("eco.hint." + type), 32, Ui.Purple));
+                else
+                {
+                    cap.Add(Ui.Icon("coin", 38));
+                    var price = Ui.Text(eco.Hints.Price(type).coins.ToString(), 34, Ui.Purple);
+                    price.style.marginLeft = 4;
+                    cap.Add(price);
+                }
+                slot.Add(cap);
+                slot.AddManipulator(new Clickable(() => { Ui.Press(disc); OnHintSlot(type); }));
+                hintTray.Add(slot);
+            }
+        }
+
+        void OnHintSlot(HintType type)
+        {
+            if (!Playing) return;
+            if (game.Active < 0) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
+            CloseHintTray();
+            if (eco.Hints.Count(type) > 0) ApplyHint(type, null);
+            else ShowHintShop(type);
+        }
+
+        /// Uses a hint: checks it can do something and can be paid, applies its effect, then takes
+        /// the free one or the price in `pay`. Nothing is charged for a hint that has no effect.
+        void ApplyHint(HintType type, Currency? pay)
+        {
+            if (pay != null && !eco.Hints.CanAfford(type, pay.Value))
+            {
+                Toast(Strings.Get(pay == Currency.coins ? "notEnough" : "eco.notEnoughGems"), BadDark);
+                return;
+            }
+            if (game.Active < 0) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
+            switch (type)
+            {
+                case HintType.bulb:
+                    {
+                        var r = game.RevealLetter();
+                        if (r == null) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
+                        Charge(type, pay);
+                        ShowReveal(r);
+                        break;
+                    }
+                case HintType.magnifier:
+                    {
+                        var list = game.RevealAcross(eco.Config.magnifierRungs);
+                        if (list.Count == 0) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
+                        Charge(type, pay);
+                        foreach (var r in list) ShowReveal(r);
+                        break;
+                    }
+                case HintType.hammer:
+                    {
+                        // the active rung is always unsolved, so the hammer never completes a rung twice
+                        var r = game.AutoComplete();
+                        if (r == null) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
+                        Charge(type, pay);
+                        wheel.Celebrate();
+                        Play(correctClip);
+                        RefreshLadder();
+                        if (stage != null) stage.Solved(r.index, r.climbFrom, r.climbTo, game.Active, r.complete, () => ShowEnd(true));
+                        else if (game.Complete) ShowEnd(true);
+                        break;
+                    }
+                case HintType.compass:
+                    {
+                        var sg = game.Suggest();
+                        if (sg == null || sg.wheelSlot < 0) { Toast(Strings.Get("nothingToReveal"), Ui.OutlineDark); return; }
+                        Charge(type, pay);
+                        wheel.HighlightOriginal(sg.wheelSlot);
+                        Play(bonusClip);
+                        break;
+                    }
+            }
+            RefreshHintButton();
+        }
+
+        void Charge(HintType type, Currency? pay)
+        {
+            eco.Hints.Use(type, pay);   // cannot fail: checked before the effect
             eco.Rewards.HintUsed();
+        }
+
+        void ShowReveal(Reveal r)
+        {
             RefreshLadder();
             Play(bonusClip);
             if (stage != null)
@@ -459,55 +606,167 @@ namespace KelimeZirvesi.Game
             if (game.Complete) ShowEnd(true);
         }
 
-        void ShowHintShop()
+        void ShowHintShop(HintType type)
         {
             wheel.ClearSelection();
             overlay.Clear();
-            var card = Card(Strings.Get("eco.hint.bulb"), 820);
+            var card = Card(Strings.Get("eco.hint." + type), 820);
             var body = card[0];
-            var icon = new VisualElement().Image("round_gold");
-            icon.style.width = icon.style.height = 170;
+            var icon = new VisualElement().Image("token_cream");
+            icon.style.width = icon.style.height = 180;
             icon.style.alignItems = Align.Center; icon.style.justifyContent = Justify.Center;
-            icon.style.paddingBottom = 16;
-            icon.Add(Ui.Icon(iconHint, 90, Color.white));
+            icon.style.paddingBottom = 14;
+            icon.Add(Ui.Icon("hint_" + type, 130));
             body.Add(icon);
-            var desc = Ui.Text(Strings.Get("eco.hint.bulbDesc"), 40, Ui.Ink);
+            var desc = Ui.Text(Strings.Get("eco.hint." + type + "Desc"), 40, Ui.Ink);
             desc.style.whiteSpace = WhiteSpace.Normal;
             desc.style.marginTop = 16; desc.style.marginBottom = 10;
             body.Add(desc);
             var noneLeft = Ui.Text(Strings.Get("eco.noFreeHints"), 34, new Color(0.55f, 0.35f, 0.2f));
             noneLeft.style.whiteSpace = WhiteSpace.Normal;
             body.Add(noneLeft);
-            var p = eco.Hints.Price(HintType.bulb);
-            body.Add(PriceButton("coin", p.coins, "btn_green", eco.Hints.CanAfford(HintType.bulb, Currency.coins), () => { CloseOverlay(); ApplyBulb(Currency.coins); }));
-            body.Add(PriceButton("gem", p.diamonds, "btn_blue", eco.Hints.CanAfford(HintType.bulb, Currency.diamonds), () => { CloseOverlay(); ApplyBulb(Currency.diamonds); }));
+            var p = eco.Hints.Price(type);
+            body.Add(PriceButton("coin", p.coins, "btn_green", eco.Hints.CanAfford(type, Currency.coins), Currency.coins, () => { CloseOverlay(); ApplyHint(type, Currency.coins); }));
+            body.Add(PriceButton("gem", p.diamonds, "btn_blue", eco.Hints.CanAfford(type, Currency.diamonds), Currency.diamonds, () => { CloseOverlay(); ApplyHint(type, Currency.diamonds); }));
             var cancel = Ui.Button(Strings.Get("back"), "btn_orange", CloseOverlay, 420, 110);
             cancel.style.marginTop = 18;
             body.Add(cancel);
             OpenOverlay(card);
         }
 
-        VisualElement PriceButton(string icon, int price, string skin, bool affordable, Action buy)
+        VisualElement PriceButton(string icon, int price, string skin, bool affordable, Currency c, Action buy, string caption = null, float width = 560, float height = 130)
         {
-            var b = new VisualElement().Skin(skin, 130);
-            b.style.width = 560; b.style.height = 130;
+            var b = new VisualElement().Skin(skin, height);
+            b.style.width = width; b.style.height = height;
             b.style.marginTop = 18;
             b.style.flexDirection = FlexDirection.Row;
             b.style.alignItems = Align.Center;
             b.style.justifyContent = Justify.Center;
-            b.style.paddingBottom = 18;
-            b.Add(Ui.Text(Strings.Get("buy"), 46, Color.white, 5));
-            var ic = Ui.Icon(icon, 70);
-            ic.style.marginLeft = 24;
+            b.style.paddingBottom = height * 0.14f;
+            float k = height / 130f;
+            if (caption != "") b.Add(Ui.Text(caption ?? Strings.Get("buy"), 46 * k, Color.white, 5));
+            var ic = Ui.Icon(icon, 70 * k);
+            if (caption != "") ic.style.marginLeft = 24 * k;
             b.Add(ic);
-            b.Add(Ui.Text(price.ToString(), 50, Color.white, 5));
+            b.Add(Ui.Text(price.ToString("N0"), 50 * k, Color.white, 5));
             if (!affordable) b.style.opacity = 0.55f;
             b.AddManipulator(new Clickable(() =>
             {
                 Ui.Press(b);
-                if (affordable) buy(); else { Toast(Strings.Get("notEnough"), BadDark); }
+                if (affordable) buy();
+                else Toast(Strings.Get(c == Currency.coins ? "notEnough" : "eco.notEnoughGems"), BadDark);
             }));
             return b;
+        }
+
+        // ---------------- shop ----------------
+
+        /// In-game shop: gold for diamonds and hints for gold or diamonds. Real-money products are
+        /// only described: they need Unity IAP and Google Play products, which are not set up yet.
+        void ShowShop()
+        {
+            if (game != null && (game.Complete || game.Failed)) return;
+            if (overlay.style.display == DisplayStyle.Flex && holdHud) return;
+            CloseHintTray();
+            wheel.ClearSelection();
+            overlay.Clear();
+            var card = Card(Strings.Get("eco.shop.title"), 980);
+            var body = card[0];
+            body.style.paddingLeft = body.style.paddingRight = 36;
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.maxHeight = 1250;
+            scroll.style.width = Length.Percent(100);
+            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            body.Add(scroll);
+            FillShop(scroll.contentContainer);
+            var close = Ui.Button(Strings.Get("eco.shop.close"), "btn_orange", CloseOverlay, 420, 110);
+            close.style.marginTop = 24;
+            body.Add(close);
+            OpenOverlay(card);
+        }
+
+        void FillShop(VisualElement list)
+        {
+            list.Clear();
+            list.Add(ShopHeading(Strings.Get("eco.shop.coins")));
+            foreach (var pack in eco.Shop.CoinPacks)
+            {
+                var id = pack.id;
+                var row = ShopRow("coin", pack.coins.ToString("N0"), null);
+                row.Add(PriceButton("gem", pack.diamonds, "btn_blue", eco.Wallet.Diamonds >= pack.diamonds, Currency.diamonds,
+                    () => { if (eco.Shop.BuyCoins(id)) Bought(list, "coin"); }, "", 250, 100));
+                list.Add(row);
+            }
+
+            list.Add(ShopHeading(Strings.Get("eco.shop.hints")));
+            foreach (var t in TrayHints)
+            {
+                var type = t;
+                var p = eco.Hints.Price(type);
+                var row = ShopRow("hint_" + type, Strings.Get("eco.hint." + type), Strings.Fmt("eco.shop.owned", eco.Hints.Count(type)));
+                var buttons = new VisualElement();
+                buttons.style.flexDirection = FlexDirection.Row;
+                var bc = PriceButton("coin", p.coins, "btn_green", eco.Hints.CanAfford(type, Currency.coins), Currency.coins,
+                    () => { if (eco.Shop.BuyHint(type, Currency.coins)) Bought(list, "hint_" + type); }, "", 190, 100);
+                var bd = PriceButton("gem", p.diamonds, "btn_blue", eco.Hints.CanAfford(type, Currency.diamonds), Currency.diamonds,
+                    () => { if (eco.Shop.BuyHint(type, Currency.diamonds)) Bought(list, "hint_" + type); }, "", 170, 100);
+                bd.style.marginLeft = 10;
+                buttons.Add(bc); buttons.Add(bd);
+                row.Add(buttons);
+                list.Add(row);
+            }
+
+            list.Add(ShopHeading(Strings.Get("eco.shop.real")));
+            var note = Ui.Text(Strings.Get("eco.shop.realNote"), 34, new Color(0.45f, 0.3f, 0.2f));
+            note.style.whiteSpace = WhiteSpace.Normal;
+            note.style.marginTop = 6;
+            list.Add(note);
+            var free = Ui.Text(Strings.Get("eco.shop.freeGems"), 34, Ui.Purple);
+            free.style.whiteSpace = WhiteSpace.Normal;
+            free.style.marginTop = 14;
+            list.Add(free);
+        }
+
+        void Bought(VisualElement list, string icon)
+        {
+            Toast(Strings.Get("eco.shop.bought"), GoodDark);
+            Play(bonusClip);
+            FillShop(list);
+            RefreshHintButton();
+        }
+
+        static Label ShopHeading(string text)
+        {
+            var h = Ui.Text(text, 46, new Color(0.62f, 0.27f, 0.02f));
+            h.style.marginTop = 26; h.style.marginBottom = 4;
+            h.style.unityTextAlign = TextAnchor.MiddleLeft;
+            return h;
+        }
+
+        static VisualElement ShopRow(string icon, string title, string sub)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.height = 128;
+            row.style.borderBottomWidth = 3;
+            row.style.borderBottomColor = new Color(0.85f, 0.72f, 0.55f, 0.6f);
+            var ic = Ui.Icon(icon, 92);
+            row.Add(ic);
+            var texts = new VisualElement();
+            texts.style.flexGrow = 1;
+            texts.style.marginLeft = 18;
+            var t = Ui.Text(title, 44, Ui.Ink);
+            t.style.unityTextAlign = TextAnchor.MiddleLeft;
+            texts.Add(t);
+            if (sub != null)
+            {
+                var s = Ui.Text(sub, 30, new Color(0.5f, 0.38f, 0.28f));
+                s.style.unityTextAlign = TextAnchor.MiddleLeft;
+                texts.Add(s);
+            }
+            row.Add(texts);
+            return row;
         }
 
         // ---------------- end of level ----------------
@@ -515,6 +774,7 @@ namespace KelimeZirvesi.Game
         void ShowEnd(bool won)
         {
             if (overlay.style.display == DisplayStyle.Flex && holdHud) return;   // already showing
+            CloseHintTray();
             wheel.ClearSelection();
             overlay.Clear();
             if (!won)

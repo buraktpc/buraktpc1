@@ -21,10 +21,48 @@
   "startDiamonds": 5,
   "startBulbs": 3,
   "hintPrices": {
-    "bulb": { "coins": 25, "diamonds": 2 },
-    "magnifier": { "coins": 60, "diamonds": 5 },
-    "hammer": { "coins": 90, "diamonds": 8 },
-    "compass": { "coins": 15, "diamonds": 1 },
-    "shuffle": { "coins": 0, "diamonds": 0 }
-  }
+    "bulb": {
+      "coins": 25,
+      "diamonds": 2
+    },
+    "magnifier": {
+      "coins": 60,
+      "diamonds": 5
+    },
+    "hammer": {
+      "coins": 90,
+      "diamonds": 8
+    },
+    "compass": {
+      "coins": 15,
+      "diamonds": 1
+    },
+    "shuffle": {
+      "coins": 0,
+      "diamonds": 0
+    }
+  },
+  "magnifierRungs": 3,
+  "coinPacks": [
+    {
+      "id": "coins_s",
+      "coins": 500,
+      "diamonds": 25
+    },
+    {
+      "id": "coins_m",
+      "coins": 1500,
+      "diamonds": 70
+    },
+    {
+      "id": "coins_l",
+      "coins": 4000,
+      "diamonds": 170
+    },
+    {
+      "id": "coins_xl",
+      "coins": 10000,
+      "diamonds": 400
+    }
+  ]
 }
