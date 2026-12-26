@@ -77,6 +77,14 @@ Web sürümündeki `src/three/ladder.ts`, `climber.ts` ve `stage.ts` Unity'ye ta
 - Düzeltme: Android build'de `CreatePrimitive` çarpışma bileşeni eklemeye çalışıp hata veriyordu; kule parçaları artık
   Unity'nin yerleşik mesh'leriyle çarpışmasız kuruluyor.
 
+## iPhone (kod hazır, henüz Mac'te derlenmedi)
+- `Plugins/iOS/KZBridge.swift`: iCloud kaydı, StoreKit 2 ile elmas satışı ve AdMob ödüllü video. `Scripts/Game/AppleBridge` üzerinden
+  Android köprüsüyle aynı komutları kullanır; mağaza ve bulut ekranlarının kodu ortaktır.
+- `Editor/KZAppleBuild`: iOS Build Support modülüyle Windows'ta Xcode projesini üretir (`Builds/iOS/KelimeZirvesi`).
+  `KZ_IOS_ADMOB_APP` ve `KZ_IOS_REWARDED_UNIT` verilmezse Google'ın test reklamları kullanılır; `KZ_IOS_STORE=1` gerçek kimlikleri şart koşar.
+- Uygulamaya çevirmek için Xcode 26.2 veya üstü olan bir Mac (ya da bulut Mac) ve Apple Developer hesabı gerekir.
+- Cihazda denenecekler: iCloud ile silip yükleme, sandbox satın alma, test reklamı, çentikli ekran.
+
 ## Sonraki aşamalar
 5. Oyun ekranı ve arayüz: **yalnızca dikey 9:16**, referans 1080×1920, Safe Area; üst %10 HUD, orta %55 dünya, alt %35 çark.
 6. Bölüm verisi + Unity içi **Level Editor** (oluştur, doğrula, hatalıyı kaydetme, toplu içe/dışa aktar).

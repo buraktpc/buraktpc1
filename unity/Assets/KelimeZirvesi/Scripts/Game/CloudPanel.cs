@@ -1,10 +1,15 @@
-// Keeps the save in the player's Google Play Games account, so a reinstall or a new phone continues
+// Keeps the save in the player's Google Play Games account (iCloud on iPhone), so a reinstall or a new phone continues
 // where they left off. The phone's own save stays the source while playing; nothing waits for the cloud.
 using KelimeZirvesi.Core;
 using KelimeZirvesi.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+#if UNITY_IOS
+using NativeBridge = KelimeZirvesi.Game.AppleBridge;
+#else
+using NativeBridge = UnityEngine.AndroidJavaObject;
+#endif
 
 namespace KelimeZirvesi.Game
 {
@@ -12,7 +17,12 @@ namespace KelimeZirvesi.Game
     {
         const float CloudInterval = 60, CloudMinGap = 10;
         static bool cloudRestored;     // survives the scene reload after a restore
-        AndroidJavaObject cloud;
+#if UNITY_IOS
+        const string CloudAccount = "iCloud";
+#else
+        const string CloudAccount = "Google";
+#endif
+        NativeBridge cloud;
         bool cloudAuth, cloudReady, cloudDirty, cloudBusy, cloudFailed;
         float cloudPollAt, cloudSentAt = -1000;
         SaveData cloudOffer;           // a save waiting to be applied, or for the player's choice
@@ -26,6 +36,8 @@ namespace KelimeZirvesi.Game
             using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
             cloud = new AndroidJavaObject("com.kelimezirvesi.oyun.CloudSave", activity);
+#elif UNITY_IOS && !UNITY_EDITOR
+            cloud = new NativeBridge("cloud");
 #endif
             if (cloudRestored)
             {
@@ -142,8 +154,8 @@ namespace KelimeZirvesi.Game
             var card = Card(Local("Hangi kayıt?", "Which save?"), 980);
             var body = card[0];
             body.style.paddingLeft = body.style.paddingRight = 40;
-            var text = Ui.Text(Local("Google hesabında farklı bir kayıt var. Hangisiyle devam etmek istersin? Diğerinin yerine geçer.",
-                "Your Google account has a different save. Which one do you want to keep? It replaces the other."), 38, Ui.Ink);
+            var text = Ui.Text(Local(CloudAccount + " hesabında farklı bir kayıt var. Hangisiyle devam etmek istersin? Diğerinin yerine geçer.",
+                "Your " + CloudAccount + " account has a different save. Which one do you want to keep? It replaces the other."), 38, Ui.Ink);
             text.style.whiteSpace = WhiteSpace.Normal;
             text.style.marginBottom = 26;
             body.Add(text);
@@ -157,7 +169,7 @@ namespace KelimeZirvesi.Game
                 info.style.marginTop = 6; info.style.marginBottom = 24;
                 body.Add(info);
             }
-            Option(Local("Google hesabı", "Google account"), theirs, "btn_green", () => { CloseOverlay(); RestoreCloud(); });
+            Option(Local(CloudAccount + " hesabı", CloudAccount + " account"), theirs, "btn_green", () => { CloseOverlay(); RestoreCloud(); });
             Option(Local("Bu telefon", "This phone"), eco.Store, "btn_blue", () => { var other = cloudOffer; CloseOverlay(); KeepLocal(other); });
             OpenOverlay(card);
         }
@@ -179,7 +191,7 @@ namespace KelimeZirvesi.Game
             cloudBox.Add(ShopHeading(Local("Bulut kaydı", "Cloud save")));
             string state = !cloudAuth ? Local("Oyunu silsen de kaldığın yerden devam etmek için bağlan.", "Connect to keep your progress after reinstalling.")
                 : cloudFailed ? Local("Şu an eşitlenemedi, tekrar denenecek.", "Could not sync now, will retry.")
-                : cloudReady && !cloudBusy ? Local("Kaydın Google hesabında güvende.", "Your progress is safe in your Google account.")
+                : cloudReady && !cloudBusy ? Local("Kaydın " + CloudAccount + " hesabında güvende.", "Your progress is safe in your " + CloudAccount + " account.")
                 : Local("Eşitleniyor…", "Syncing…");
             var text = Ui.Text(state, 34, Ui.Ink);
             text.style.whiteSpace = WhiteSpace.Normal;
@@ -187,11 +199,21 @@ namespace KelimeZirvesi.Game
             if (cloudAuth) return;
             if (cloudFailed)
             {
+#if UNITY_IOS
+                var note = Ui.Text(Local("iCloud kapalı. iPhone Ayarları'nda adına dokun, iCloud'u ve iCloud Drive'ı aç, sonra tekrar dene.",
+                    "iCloud is off. In iPhone Settings tap your name, turn on iCloud and iCloud Drive, then try again."), 32, BadDark);
+#else
                 var note = Ui.Text(Local("Google Play Games'e bağlanılamadı.", "Could not connect to Google Play Games."), 32, BadDark);
+#endif
                 note.style.whiteSpace = WhiteSpace.Normal;
                 cloudBox.Add(note);
             }
-            var connect = Ui.Button(Local("Google Play Games'e bağlan", "Connect Google Play Games"), "btn_green", () => cloud?.Call("signIn"), 640, 100);
+#if UNITY_IOS
+            string connectText = Local("iCloud'a bağlan", "Connect iCloud");
+#else
+            string connectText = Local("Google Play Games'e bağlan", "Connect Google Play Games");
+#endif
+            var connect = Ui.Button(connectText, "btn_green", () => cloud?.Call("signIn"), 640, 100);
             connect.style.alignSelf = Align.Center;
             connect.style.marginTop = 12;
             cloudBox.Add(connect);

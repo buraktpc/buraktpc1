@@ -4,6 +4,11 @@ using KelimeZirvesi.Core;
 using KelimeZirvesi.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
+#if UNITY_IOS
+using NativeBridge = KelimeZirvesi.Game.AppleBridge;
+#else
+using NativeBridge = UnityEngine.AndroidJavaObject;
+#endif
 
 namespace KelimeZirvesi.Game
 {
@@ -14,7 +19,12 @@ namespace KelimeZirvesi.Game
         VisualElement offers;
         string shopStatus;
         bool watching, testShop, privacyRequired;
-        AndroidJavaObject bridge;
+#if UNITY_IOS
+        const string StoreName = "App Store";
+#else
+        const string StoreName = "Google Play";
+#endif
+        NativeBridge bridge;
         float nextPoll;
         string Local(string tr, string en) => language == Lang.tr ? tr : en;
 
@@ -24,6 +34,8 @@ namespace KelimeZirvesi.Game
             using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
             bridge = new AndroidJavaObject("com.kelimezirvesi.oyun.Commerce", activity);
+#elif UNITY_IOS && !UNITY_EDITOR
+            bridge = new NativeBridge("commerce");
 #else
             testShop = true;
 #endif
@@ -106,7 +118,7 @@ namespace KelimeZirvesi.Game
                 "cancel" => Local("Satın alma iptal edildi.", "Purchase cancelled."),
                 "pending" => Local("Ödeme onayı bekleniyor.", "Payment pending."),
                 "failed" => Local("İşlem tamamlanamadı.", "Could not complete transaction."),
-                "sync" => Local("Google Play ile tekrar eşitlenecek.", "Will retry syncing with Play."),
+                "sync" => Local(StoreName + " ile tekrar eşitlenecek.", "Will retry syncing with " + StoreName + "."),
                 _ => null
             };
             if (notice != null)
@@ -122,7 +134,7 @@ namespace KelimeZirvesi.Game
                 string id = "kz_gems_" + n;
                 bool active = prices.TryGetValue(id, out string price);
                 if (!active && !testShop) continue;
-                var row = ShopRow("gem", n + Local(" elmas", " diamonds"), "Google Play");
+                var row = ShopRow("gem", n + Local(" elmas", " diamonds"), StoreName);
                 var buy = Ui.Button(active ? price : Local("Test sürümü", "Test build"), "btn_blue",
                     () => { if (active && !watching) bridge.Call("buy", id); }, 320, 96);
                 buy.SetEnabled(active && !watching);
