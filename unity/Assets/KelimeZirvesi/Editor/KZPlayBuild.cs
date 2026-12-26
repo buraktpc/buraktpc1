@@ -47,8 +47,8 @@ namespace KelimeZirvesi.EditorTools
             bool custom = PlayerSettings.Android.useCustomKeystore;
             try
             {
-                PlayerSettings.Android.bundleVersionCode = IsInternalTest ? 5 : 6;
-                PlayerSettings.bundleVersion = IsInternalTest ? "0.5.0-internal" : "0.5.0";
+                PlayerSettings.Android.bundleVersionCode = IsInternalTest ? 6 : 7;
+                PlayerSettings.bundleVersion = IsInternalTest ? "0.5.1-internal" : "0.5.1";
                 EditorUserBuildSettings.buildAppBundle = true;
                 PlayerSettings.Android.useCustomKeystore = false;
                 // Intermediate only. Strip the local signature before signing with the Play upload key.
