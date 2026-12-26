@@ -13,6 +13,20 @@ namespace KelimeZirvesi.EditorTools
 {
     public static class KZEconomyTests
     {
+        /// Alcohol, violence, drug, gambling and vulgar words removed from the levels for the IARC rating.
+        static readonly Dictionary<Lang, string> RatedWords = new Dictionary<Lang, string>
+            {
+                [Lang.tr] = "kan bar zar kurşun barı bira rakı rom uzo sake kama anal makat basur enayi",
+                [Lang.en] = "war bet ale ales gin gins mead pot sot stein dram dirk dirks strafe taser armed binge binges narc pee pees hoe hoes puss gyp cretin nuder farts ante anted",
+                [Lang.de] = "bier rum wein blut tod mist bar sekt hanf kot harn brau sau raub semit tot",
+                [Lang.es] = "ron bar sangre tiro maldito morir gin caca mear meon moco orin ano rape sida timba vinar",
+                [Lang.fr] = "vin bar tueur tir baiser peter gin ivre nue pet sein urine vinee viner aviner rot roter sabre pari sida rapt sucer rut",
+                [Lang.it] = "bar gin nudo omicida peto eros mortis orgia rom ano viado orine",
+                [Lang.nl] = "bar bloed pistool reet moorden mes ale cider gin pils pis plas lans moor rape sado sake weed tiet",
+                [Lang.pl] = "bar piwo wino wina cholera piw gin nag nagi trup nazi arak kolt zgon goj gej porto kata winno win sracz scat",
+                [Lang.pt] = "bar nua rabo tiro seio anal",
+            };
+
         [MenuItem("Kelime Zirvesi/Ekonomi Testlerini Çalıştır")]
         public static string Run()
         {
@@ -370,6 +384,17 @@ namespace KelimeZirvesi.EditorTools
                 qm.Roll(); var q = qs.Data.dayQuests[0]; qm.Report(q.kind, q.target);
                 int before = qw.Read(q.item);
                 Check(qm.Claim(false, 0) && qw.Read(q.item) == before + q.reward * 2 && qm.LastPaid == q.reward * 2, "quest reward doubled by the event");
+            }
+
+            // Levels stay solvable and free of the words that would change the store age rating answers.
+            foreach (var pair in RatedWords)
+            {
+                var levels = Levels.Parse(Resources.Load<TextAsset>($"Levels/levels-{pair.Key}").text);
+                var rated = new HashSet<string>(pair.Value.Split(' '));
+                var problems = levels.SelectMany(Levels.Validate).ToList();
+                var found = levels.SelectMany(l => l.words.Concat(l.bonus).Where(rated.Contains).Select(x => $"{l.id}:{x}")).ToList();
+                Check(levels.Count == 60 && problems.Count == 0, $"levels {pair.Key}: {string.Join(", ", problems.Take(5))}");
+                Check(found.Count == 0, $"rated words {pair.Key}: {string.Join(", ", found)}");
             }
 
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";

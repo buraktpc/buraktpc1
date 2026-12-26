@@ -10,6 +10,7 @@ namespace KelimeZirvesi.Game
     public partial class WheelPlayScreen
     {
         readonly Dictionary<string,string> prices = new Dictionary<string,string>();
+        const string PrivacyPolicyUrl = "https://buraktpc.github.io/buraktpc1/gizlilik-politikasi.html";
         VisualElement offers;
         string shopStatus;
         bool watching, testShop, privacyRequired;

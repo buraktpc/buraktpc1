@@ -1828,6 +1828,12 @@ namespace KelimeZirvesi.Game
             free.style.whiteSpace = WhiteSpace.Normal;
             free.style.marginTop = 14;
             list.Add(free);
+            // Google Play requires the policy link inside the app as well as on the store page.
+            var policy = Ui.Button(Local("Gizlilik politikası", "Privacy policy"), "btn_blue", () => Application.OpenURL(PrivacyPolicyUrl), 480, 96);
+            policy.name = "privacyPolicy";
+            policy.style.alignSelf = Align.Center;
+            policy.style.marginTop = 24;
+            list.Add(policy);
         }
 
         void Bought(VisualElement list, string icon)
