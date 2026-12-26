@@ -92,6 +92,16 @@ namespace KelimeZirvesi.EditorTools
                 ti.maxTextureSize = 512;
                 return;
             }
+            if (Under("Resources/Intro"))   // launch picture and scout, drawn close to 1:1
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = name == "Scout";
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.mipmapEnabled = false;
+                ti.maxTextureSize = 4096;
+                return;
+            }
             if (Under("Resources/Alpine"))
             {
                 ti.textureType = TextureImporterType.Default;

@@ -106,6 +106,7 @@ namespace KelimeZirvesi.Game
             }
             InitCommerce();
             BuildLayout();
+            IntroScreen.Show(ui.Root);
             if (continueFromSave) level = Mathf.Max(level, eco.Store.Unlocked(language));
             LoadLevel(level);
             if (eco.Daily.Status() == LoginStatus.Available) StartCoroutine(ShowDailySoon());
@@ -565,6 +566,7 @@ namespace KelimeZirvesi.Game
 
         IEnumerator ShowDailySoon()
         {
+            while (IntroScreen.Showing) yield return null;
             yield return new WaitForSeconds(0.8f);
             if (overlay.style.display != DisplayStyle.Flex) ShowDaily();
         }
@@ -2104,7 +2106,7 @@ namespace KelimeZirvesi.Game
         /// Android back key (Escape in the editor): leave the window, else the hint tray, else the game.
         void GoBack()
         {
-            if (watching) return;
+            if (watching || IntroScreen.Showing) return;
             if (overlay.style.display == DisplayStyle.Flex)
             {
                 (overlay.Q("dismiss")?.userData as Action)?.Invoke();

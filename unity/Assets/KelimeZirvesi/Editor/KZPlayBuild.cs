@@ -20,7 +20,7 @@ namespace KelimeZirvesi.EditorTools
         public static void BuildBundle()
         {
             string path = IsInternalTest ? "Builds/Play/Intermediate/Internal.aab" : "Builds/Play/Intermediate/KelimeZirvesi.aab";
-            if (IsInternalTest && KZEconomyTests.Run().Contains("Kalan:"))
+            if (KZEconomyTests.Run().Contains("Kalan:"))
                 throw new BuildFailedException("Economy tests failed");
             var android = NamedBuildTarget.Android;
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/KelimeZirvesi/Editor/ScoutIcon.png");
@@ -36,6 +36,7 @@ namespace KelimeZirvesi.EditorTools
                 Debug.Log("Scout launcher icons " + kind + " " + slots.Length);
             }
             AssetDatabase.SaveAssets();
+            KZIntroSetup.Apply();
             if (PlayerSettings.GetApplicationIdentifier(android) != "com.kelimezirvesi.oyun"
                 || PlayerSettings.GetScriptingBackend(android) != ScriptingImplementation.IL2CPP
                 || PlayerSettings.Android.targetArchitectures != AndroidArchitecture.ARM64)
@@ -58,7 +59,7 @@ namespace KelimeZirvesi.EditorTools
                     locationPathName = path,
                     target = BuildTarget.Android,
                     targetGroup = BuildTargetGroup.Android,
-                    options = IsInternalTest ? BuildOptions.None : BuildOptions.CleanBuildCache
+                    options = BuildOptions.None
                 });
                 if (report.summary.result != BuildResult.Succeeded)
                     throw new BuildFailedException("Android bundle failed");

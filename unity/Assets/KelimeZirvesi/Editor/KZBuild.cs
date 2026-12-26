@@ -30,6 +30,10 @@ namespace KelimeZirvesi.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             KZSetup.ApplyPortraitSettings();
+            KZIntroSetup.Apply();
+            // Optional separate id, so a test build can sit next to the installed Play version.
+            string testId = System.Environment.GetEnvironmentVariable("KZ_TEST_ID");
+            if (!string.IsNullOrEmpty(testId)) PlayerSettings.SetApplicationIdentifier(android, testId);
             EditorUserBuildSettings.buildAppBundle = false;
 
             Directory.CreateDirectory(Path.GetDirectoryName(ApkPath));
@@ -44,6 +48,7 @@ namespace KelimeZirvesi.EditorTools
                 targetGroup = BuildTargetGroup.Android,
                 options = BuildOptions.None,
             });
+            PlayerSettings.SetApplicationIdentifier(android, "com.kelimezirvesi.oyun");
             var s = report.summary;
             string msg = $"Kelime Zirvesi Android build: {s.result}, hata={s.totalErrors}, boyut={(System.IO.File.Exists(ApkPath) ? new System.IO.FileInfo(ApkPath).Length : 0) / (1024f * 1024f):F1} MB, süre={s.totalTime.TotalMinutes:F1} dk -> {ApkPath}";
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(ApkPath), "build_result.txt"), msg);
