@@ -17,7 +17,7 @@ def okw(w): return 3<=len(w)<=7 and set(w)<=AL
 BAD=re.compile(r'(?<![a-zçğıöşü])(cins[ei]l|cinsî|seks|sevişm|fahişe|fuhuş|genelev|orospu|pezevenk|kaltak|zina|zampara|metres|penis|vajina|vulva|döl yolu|döl|meni|testis|taşak|yarak|am|amcık|göt|kıç|popo|makat|anüs|dışkı|bok|sidik|işemek|osur|sıç|siktir|sik|memeler|çıplak|erotik|porno|eşcinsel|ibne|lezbiyen|gey|oğlancı|kürtaj|bekaret|bakire|kızlık|gerdek|bekâret|tecavüz|ırza|intihar|uyuşturucu|esrar|eroin|kokain|afyon|haşhaş|alkol|rakı|şarap|bira|içki|sarhoş|kumar|terör|işkence|idam|katliam|soykırım|cellat|ırk|zenci|çingene|gavur|gâvur|kâfir|kafir|köle|cariye|harem|kürt|ermeni|rum|yahudi|arap|alevi|sünni|şii|allah|tanrı|peygamber|kur\'an|hristiyan|müslüman|islam|mezhep|tarikat|şeriat|fahiş|piç|gebe|adet görm|aybaşı|kancık|sperm|kerhane|kahpe|haram|cenaze|ceset|leş|geri zekâlı|aptal|embesil|sürtük|edepsiz|hayasız|rahim|nikâhsız|hayvan ölüsü|tabanca|tüfek|avrat|dayak|döv|dövmey|sakat|topal|kambur|kel kız|cüce|şişko|papaz|imam|namaz|abdest|hacı|mümin|günah|şehvet|tahrik|boynuzlu|boşanm|kocaya|eceli|mezar|kefen|tabut|öldür|gebert|zehir|bıçakla|kan dök|domuz|köpoğlu|enayi|dangalak|ahmak|salak|gerzek|budala|moruk|karı )')
 VAG=re.compile(r'(familya|ceae|giller|fiilinin|ekimi|durumu\b|olma hâli|olma hali|bir (ilçe|köy|belde|semt)|ilçesi|ilinin|ilinden|soyadı|erkek adı|kız adı|bakınız|\bbkz|anlamında|kısaltması|yazılışı|çoğulu|harfin|alfabesi|eski dilde|\bdili\b|halkından|\(.*\)|\d{4}|https?|[A-Za-z]+\'d[ae] yaşayan|bir cins|\bişi\b|eylemi|belirten|yazım|biçimi\b|adı verilen$|ait olan|ile ilgili|ilişkin|özgü|\bbu(nun|nlar|ndan|na|nu)?\b|\bbu (ağaç|bölüm|durum|sayı|kuruluş|iş|bitki|hayvan|meyve|renk|dil|oyun|madde|biçim|görev|çalgı|kumaş|alet|araç|yer|söz)|^(bu|şu|o) |karşıtı|vb\b|vb\.nin|söz konusu|april|sözcüğü$)')
 # atasözü ve deyimlerde kadınları, engellileri, hastaları küçümseyenler ve kaba olanlar
-KABA=re.compile(r'(?<![a-zçğıöşü])(kadın|karısı|karını|karıy|kocas|kocanın|koca (sev|ver|ol)|kahırsız|kız(ı|ın|a|dan|lar)?(?![a-zçğıöşü])|oğlan|dğlan|gelin|dul|hizmetçi|sağır|kör|kel(?![a-zçğıöşü])|dilsiz|gözsüz|ebleh|merdik|kıptı|halayık|kul kullan|it(?![a-zçğıöşü])|tükür|kus|kan(ı|a)?(?![a-zçğıöşü])|ölü|ölmüş|öldür|azrail|türbe|bekâr|çıplağ|döşek|cehennem|dinin|kurban|hırsız|soy kov|karnını yar|aşağıla|arsız|yoksula|bakan göz)')
+KABA=re.compile(r'(?<![a-zçğıöşü])(kadın|karısı|karını|karıy|kocas|kocanın|koca (sev|ver|ol)|kahırsız|kız(ı|ın|a|dan|lar)?(?![a-zçğıöşü])|oğlan|dğlan|gelin|dul|hizmetçi|sağır|kör|kel(?![a-zçğıöşü])|dilsiz|gözsüz|ebleh|merdik|kıptı|halayık|kul kullan|it(in|i|e|ler|leri|lere)?(?![a-zçğıöşü])|tükür|kus|kan(ı|a)?(?![a-zçğıöşü])|ölü|ölmüş|öldür|azrail|türbe|bekâr|çıplağ|döşek|cehennem|dinin|kurban|hırsız|soy kov|karnını yar|aşağıla|arsız|yoksula|bakan göz)')
 YASAK=set('meme karı kalça gaz ölü ölmüş ölen pis kancık dişi döl kaltak yosma cariye'.split())
 BOZUK=re.compile(r'[{}|=\[\]<>]|dğlan|^i̇r |^ir |gözeneklerind |şahıs|tekil |belirtme|hâli$|bayan|kaba et|üreme|idrar|kasık|sigara|tütün|patlayıcı|ateşli silah|saygıgöster|sıkıntıçek|\bem\b.*çare')
 pool={}; why=collections.Counter()
@@ -43,6 +43,14 @@ f=lambda w: fr.get(norm(w),0)
 for l in open(HERE+'/elle.tsv',encoding='utf-8'):
     p=l.rstrip('\n').split('\t')
     if len(p)==2 and p[1]: add(p[0],'bilgi',p[1],10**6)
+for l in open(HERE+'/elle-zor.tsv',encoding='utf-8'):      # zorluk (2 orta, 3 zor) TAB cevap TAB soru
+    p=l.rstrip('\n').split('\t')
+    if len(p)!=3: continue
+    n0=len(pool); add(p[1],'bilgi',p[2],-int(p[0]))
+    if len(pool)==n0:                                       # aynı soru kolaylarda da var: zorluğunu düzelt
+        k=[k for k,v in pool.items() if v and v[0]==p[1] and v[3]==10**6]
+        if len(k)==1: pool[k[0]]=pool[k[0]][:3]+(-int(p[0]),)
+        else: print('eklenmedi',p,len(k))
 elle=len(pool)
 # 2) Vikiveri
 def wd(n):
@@ -145,43 +153,69 @@ for w,p,i,g,tg,ct,tr,dv in json.load(open(V+'/aday.json',encoding='utf-8')):
     if g.count('(')!=g.count(')') or '"' in g or re.search(r'[^\w\s,\'’.\-/çğıöşüâîû]',g): continue
     if re.search(r'\b(gibi|ve|veya|ile|için|olarak|bir|en|çok|bu|o|kadar)$',low(g)): continue
     if per[w]>=4: continue
-    n0=len(pool); add(w,'tanım',up1(g),e+tr*3); per[w]+=len(pool)-n0
+    n0=len(pool); add(w,'tanım',up1(g),(e+tr*3)/(1+1.5*i)); per[w]+=len(pool)-n0
 Q=[v for v in pool.values() if v]
 print('elle',elle,'bilgi',bilgi-elle,'söz',soz-bilgi,'zıt/eş',zes-soz,'tanım',len(pool)-zes,'| toplam',len(Q),'cevap',len({q[0] for q in Q}))
 print(why.most_common(25))
-# ---- bölümler: her soru bir kez, harfler en çok 7, kolaydan zora
-import numpy as np
+# ---- zorluk: 0 en kolay, 1 en zor. Cevabın ne kadar az geçtiği, soru türü ve sözcük uzunluğu belirler
+import numpy as np,bisect
 rnd=random.Random(7); cnt=collections.Counter
-KW={'bilgi':3,'atasözü':1.5,'deyim':1.2,'zıt':2,'eş':1,'tanım':1}
-Q.sort(key=lambda q:-(q[3]*KW[q[1]]*(.75+rnd.random()*.5)))
+allf=sorted(q[3] for q in Q if 0<q[3]<10**6)
+def zor(q):
+    a,k,t,e=q; u=(len(a)-3)/4; z=rnd.random()*.06
+    if e>=10**6: return .02+.10*u+z                       # elle yazılan kolay sorular
+    if e<0: return (.30 if e==-2 else .52)+.10*u+z        # elle yazılan genel kültür
+    r=1-bisect.bisect_right(allf,e)/len(allf)             # 0 sık geçen, 1 ender
+    if k=='bilgi':
+        if 'ilçesinin' in t: return .30+.30*r+z
+        if 'Atom numarası' in t: return .72+.20*r+z
+        return .30+.62*r+z
+    b,w={'zıt':(.12,.50),'atasözü':(.24,.50),'deyim':(.28,.50),'eş':(.34,.56),'tanım':(.32,.58)}[k]
+    return b+w*r+.10*u+z
+Q=[q for _,_,q in sorted((zor(q),i,q) for i,q in enumerate(Q))]
+# ---- bölümler: her soru bir kez, harfler en çok 7
 A=sorted(AL); IX={c:i for i,c in enumerate(A)}
 M=np.zeros((len(Q),len(A)),np.int8)
 for i,q in enumerate(Q):
     for c in q[0]: M[i,IX[c]]+=1
-L=np.array([len(q[0]) for q in Q]); K=np.array([hash_ for hash_ in [list(KW).index(q[1]) for q in Q]])
-N=len(Q); pos_=np.arange(N); free=np.ones(N,bool); last=np.full(N,-10**6); levels=[]; tekrar=0
-noise=np.random.default_rng(7)
-def choose(cand,wheel,pick):
+KW=['bilgi','atasözü','deyim','zıt','eş','tanım']
+L=np.array([len(q[0]) for q in Q]); K=np.array([KW.index(q[1]) for q in Q])
+N=len(Q); free=np.ones(N,bool); last=np.full(N,-10**6); levels=[]; tekrar=0; son={}
+noise=np.random.default_rng(7); SON=1500
+EZ=np.array([q[3]<0 for q in Q])
+def hedef(n):
+    """n. bölümün zorluğu: ilk 100 bölümde hızla, SON'a kadar yavaş yavaş artar; her onuncu bölüm biraz soluklandırır."""
+    t=float(np.interp(n,[0,5,15,30,60,100,300,600,SON],[.005,.03,.14,.28,.42,.52,.60,.70,.97]))
+    return t*(.75 if n>=20 and n%10==9 else 1)
+def choose(cand,wheel,pick,merkez,en):
     n=np.clip(M[cand]-wheel,0,None).sum(1); ok=n+wheel.sum()<=7
     cand,n=cand[ok],n[ok]
     if not len(cand): return -1
-    s=-n*.9+L[cand]*.35-1.6*np.abs(cand-pick[0])/1500+noise.random(len(cand))*.4
-    for j in pick: s-=(K[cand]==K[j])*.7
-    for t in np.argsort(-s):
+    s=-n*.8+L[cand]*.45+EZ[cand]*(1.6 if 5<=len(levels)<300 else 0)-2.2*np.abs(cand-merkez)/en+noise.random(len(cand))*.4
+    for j in pick: s-=(K[cand]==K[j])*.8
+    for t in np.argsort(-s)[:400]:
         i=int(cand[t]); w=Q[i][0]
-        if all(w[:4]!=Q[j][0][:4] and w not in Q[j][0] and Q[j][0] not in w for j in pick) and any(set(w)&set(Q[j][0]) for j in pick): return i
+        if len(levels)-son.get(w,-99)>40 and all(w[:4]!=Q[j][0][:4] and w not in Q[j][0] and Q[j][0] not in w for j in pick) and any(set(w)&set(Q[j][0]) for j in pick): return i
     return -1
-for seed in range(N):
-    if not free[seed]: continue
-    n=len(levels); want=3 if n<10 else 4 if n<400 else 4+(n%3==0)
+SIK='aeinrlkıdmtsuoyb'                                    # şaşırtmaca harfler, Türkçedeki sıklığa göre
+while free.any():
+    n=len(levels); want=3 if n<5 else 4 if n<20 else 5
+    F=np.flatnonzero(free); merkez=min(N-1,int(hedef(n)*N)); en=250 if n<60 else 700 if n<300 else 1500
+    yakin=F[np.argsort(np.abs(F-merkez))[:40]]
+    yakin=[int(i) for i in yakin if n-son.get(Q[i][0],-99)>40] or [int(F[0])]
+    seed=max(yakin[:12],key=lambda i:L[i]*.5+rnd.random()*2) if n>=5 else min(yakin[:25],key=lambda i:L[i]*.5+rnd.random()*2)
     pick=[seed]; wheel=M[seed].astype(int); r_=0
     while len(pick)<want:
-        a=np.flatnonzero(free[seed+1:seed+(230 if n<30 else 1200 if n<150 else 7000)+1])+seed+1
-        i=choose(a,wheel,pick)
+        i=-1
+        if n>=SON and len(pick)>=3:                       # yeni zor soru kalmadı: çok önce sorulmuş zorlar aralara girer
+            if r_>=2: break
+            i=choose(np.flatnonzero(~free&(last<n-700)&(last>=0)&(np.arange(N)>N*.55)),wheel,pick,int(N*.85),N//4); r_+=1
+        a=F[(F!=seed)&~np.isin(F,pick)]
+        if i<0: i=choose(a[np.abs(a-merkez)<en*2],wheel,pick,merkez,en)
+        if i<0 and n>=15: i=choose(a[np.abs(a-merkez)<en*(4 if n<SON else 99)],wheel,pick,merkez,en*2)
         if i<0:   # yenisi yoksa çok önce sorulmuş biri tekrar gelir (en çok iki)
             if r_>=2: break
-            i=choose(np.flatnonzero(~free & (last<n-250) & (np.abs(pos_-seed)<4000)),wheel,pick); r_+=1
-            if i<0: i=choose(np.flatnonzero(~free & (last<n-60) & (last>=0)),wheel,pick)
+            i=choose(np.flatnonzero(~free&(last<n-250)&(last>=0)),wheel,pick,merkez,en*2); r_+=1
             if i<0: break
         pick.append(i); wheel=np.maximum(wheel,M[i])
     if len(pick)<3: free[seed]=False; continue
@@ -190,9 +224,15 @@ for seed in range(N):
         if all(set(Q[x][0])&set(Q[y][0]) for x,y in zip(pick,pick[1:])): break
         rnd.shuffle(pick)
     else: free[seed]=False; continue
-    for i in pick: free[i]=False; last[i]=n
+    for i in pick: free[i]=False; last[i]=n; son[Q[i][0]]=n
     tekrar+=r_
-    l=[c for c in A for _ in range(wheel[IX[c]])]; rnd.shuffle(l); levels.append((''.join(l),pick))
+    l=[c for c in A for _ in range(wheel[IX[c]])]
+    while len(l)<(0 if n<5 else 6 if n<15 else 7):        # boşta kalan harfler işi zorlaştırır
+        c=rnd.choice([c for c in SIK if c not in l]); l.append(c)
+    rnd.shuffle(l); levels.append((''.join(l),pick))
+for a,b in((0,5),(5,15),(15,30),(30,60),(60,100),(100,300),(300,600),(600,1000),(1000,1500),(1500,2000),(2000,9999)):
+    x=[np.mean([i/N for i in p]) for _,p in levels[a:b]]; y=[len(p) for _,p in levels[a:b]]
+    if x: print(f'bölüm {a+1}-{min(b,len(levels))}: zorluk %{100*np.mean(x):.0f}, soru {np.mean(y):.1f}, sözcük boyu {np.mean([L[i] for _,p in levels[a:b] for i in p]):.1f}')
 print('tekrar gelen',tekrar)
 used={i for _,p in levels for i in p}; ren={}
 os.makedirs(OUT,exist_ok=True)

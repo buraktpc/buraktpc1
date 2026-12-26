@@ -14,19 +14,23 @@ namespace KelimeZirvesi.UI
         /// Zone heights in panel units (the 9:16 shares of the 1920 reference height).
         public const float HudHeight = HudShare * 1920, ControlsHeight = ControlsShare * 1920;
 
-        /// Screen fractions covered above and below the world zone (HUD + safe area, controls + safe area).
+        /// Room left under the wheel so it stays in easy reach: a little on 9:16, more on taller phones.
+        /// `safeHeight` is the usable height in panel units; squat screens get none.
+        static float ControlsLift(float safeHeight) => Mathf.Clamp(110 + 0.45f * (safeHeight - 1920), 0, 340);
+
         /// Editor pictures only: the height of a 1080-wide screen to pretend (0 = the real screen).
         public static float TestHeight;
 
+        /// Screen fractions covered above and below the world zone (HUD + safe area, controls + safe area).
         public static void Insets(out float top, out float bottom)
         {
-            if (TestHeight > 0) { top = HudHeight / TestHeight; bottom = ControlsHeight / TestHeight; return; }
+            if (TestHeight > 0) { top = HudHeight / TestHeight; bottom = (ControlsHeight + ControlsLift(TestHeight)) / TestHeight; return; }
             float w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
             float k = Reference.x / w;                       // panel units per pixel
             float panelH = h * k;
             Rect s = Screen.safeArea;
             top = Mathf.Clamp01(((h - s.yMax) * k + HudHeight) / panelH);
-            bottom = Mathf.Clamp01((s.yMin * k + ControlsHeight) / panelH);
+            bottom = Mathf.Clamp01((s.yMin * k + ControlsHeight + ControlsLift(s.height * k)) / panelH);
             if (top + bottom > 0.9f) { top = HudShare; bottom = ControlsShare; }
         }
 
@@ -44,6 +48,7 @@ namespace KelimeZirvesi.UI
 
         Rect lastSafe;
         Vector2Int lastScreen;
+        float lastTest;
 
         public static PanelSettings CreatePanelSettings(ThemeStyleSheet theme)
         {
@@ -101,13 +106,14 @@ namespace KelimeZirvesi.UI
 
         void Update()
         {
-            if (Screen.safeArea != lastSafe || Screen.width != lastScreen.x || Screen.height != lastScreen.y) ApplySafeArea();
+            if (Screen.safeArea != lastSafe || Screen.width != lastScreen.x || Screen.height != lastScreen.y || TestHeight != lastTest) ApplySafeArea();
         }
 
         void ApplySafeArea()
         {
             if (Safe == null || Screen.width <= 0 || Screen.height <= 0) return;
             lastSafe = Screen.safeArea;
+            lastTest = TestHeight;
             lastScreen = new Vector2Int(Screen.width, Screen.height);
             // panel units per screen pixel (the panel scales to match the 1080 reference width)
             float k = Reference.x / (float)Screen.width;
@@ -116,6 +122,9 @@ namespace KelimeZirvesi.UI
             Safe.style.paddingRight = (Screen.width - s.xMax) * k;
             Safe.style.paddingTop = (Screen.height - s.yMax) * k;   // screen y grows upwards
             Safe.style.paddingBottom = s.yMin * k;
+            float lift = ControlsLift(TestHeight > 0 ? TestHeight : s.height * k);
+            Controls.style.flexBasis = ControlsHeight + lift;
+            Controls.style.paddingBottom = 20 + lift;
         }
     }
 }

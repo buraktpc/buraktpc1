@@ -248,7 +248,6 @@ namespace KelimeZirvesi.Game
 
             // Controls: preview word, then shuffle | wheel | hint
             var c = ui.Controls;
-            c.style.paddingBottom = 20;
             var top = new VisualElement();
             top.style.height = 120;
             top.style.justifyContent = Justify.Center;

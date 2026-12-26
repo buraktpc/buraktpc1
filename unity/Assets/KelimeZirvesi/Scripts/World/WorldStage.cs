@@ -145,7 +145,7 @@ namespace KelimeZirvesi.World
             float visibleH = Mathf.Max(0.1f, 1 - topInset - bottomInset);
             float tanHalf = Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
             float distW = fitWidth / (2 * tanHalf * aspect);
-            float distH = 7.2f / (2 * tanHalf * visibleH);
+            float distH = 6.8f / (2 * tanHalf * visibleH);
             float dist = Mathf.Max(distW, distH, minDistance);
             // keep the climber low in the gap so the ledges above stay in view
             float gapH = 2 * dist * tanHalf * visibleH;
