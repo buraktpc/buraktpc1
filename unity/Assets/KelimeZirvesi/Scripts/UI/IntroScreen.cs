@@ -1,5 +1,5 @@
 // Short branded intro. Its first frame is the same picture as the Android launch image
-// (KZIntroSetup), so the engine start and the intro read as one screen: then the scout pops up,
+// (KZIntroSetup) and the home screen's, so the engine start and the intro read as one screen: then the scout pops up,
 // snow falls and the picture fades into the game. A tap skips it.
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -69,8 +69,6 @@ namespace KelimeZirvesi.UI
                 job.Pause();
                 intro.RemoveFromHierarchy();
                 Showing = false;
-                Resources.UnloadAsset(art);
-                Resources.UnloadAsset(scoutArt);
             }).Every(0);
         }
 

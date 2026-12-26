@@ -116,7 +116,7 @@ namespace KelimeZirvesi.Game
         {
             if (IntroScreen.Showing || watching) return;
             if (cloudChoice == CloudChoice.Restore) { RestoreCloud(); return; }
-            if (overlay.style.display == DisplayStyle.Flex || game == null || game.Complete || game.Failed) return;
+            if (HomeShowing || overlay.style.display == DisplayStyle.Flex || game == null || game.Complete || game.Failed) return;
             ShowCloudChoice();
         }
 

@@ -62,9 +62,9 @@ namespace KelimeZirvesi.EditorTools
         static void Check(bool ok, string what) { if (!ok) throw new Exception(what); Debug.Log("Oynanış testi: tamam: " + what); }
 
         /// A finger on the button with this text, through the same events as on the phone.
-        static void Press(string text)
+        static void Press(string text, VisualElement inside = null)
         {
-            var label = Get<VisualElement>("overlay").Query<Label>().Where(l => l.text == text).First();
+            var label = (inside ?? Get<VisualElement>("overlay")).Query<Label>().Where(l => l.text == text).First();
             if (label == null) throw new Exception("düğme yok: " + text);
             var button = label.parent;
             Vector2 at = button.worldBound.center;
@@ -105,9 +105,16 @@ namespace KelimeZirvesi.EditorTools
             yield return 2.0;
             while (IntroScreen.Showing) yield return 0.2;
             screen = UnityEngine.Object.FindAnyObjectByType<WheelPlayScreen>();
-            yield return 1.0;
-            Call("CloseOverlay");
             PrepareShots();
+            yield return 1.5;
+            var home = Get<VisualElement>("home");
+            Check(home != null && home.Q("mode-Quiz") != null && home.Q("mode-Adventure") != null, "açılışta mod kartları görünüyor");
+            Shot("acilis");
+            Press(Strings.Get("eco.mode.play"), home.Q("mode-Adventure"));
+            yield return 0.5;
+            Check(Get<VisualElement>("home") == null && Get<LadderGame>("game").Level.clues == null, "Macera kartı macerayı açtı");
+            yield return 1.5;
+            Call("CloseOverlay");
             var eco = EconomyService.Instance;
             eco.Store.Update(d => d.inventory["chest:silver"] = 3);
             string collect = Strings.Get("eco.collect");
@@ -127,17 +134,38 @@ namespace KelimeZirvesi.EditorTools
             yield return 1.0;
             Shot("modlar");
             yield return 1.0;
-            Call("CloseOverlay");
-            Call("StartQuiz");
+            Call("GoBack");
+            Check(Get<VisualElement>("home") == null, "geri tuşu oyuna döndürdü");
+            // the other languages have no question card
+            var field = typeof(WheelPlayScreen).GetField("language", Any); var was = field.GetValue(screen);
+            field.SetValue(screen, Lang.en); Strings.Ui = Lang.en;
+            Call("ShowModes");
+            yield return 1.0;
+            Shot("en");
+            Check(Get<VisualElement>("home").Q("mode-Quiz") == null, "İngilizcede soru kartı yok");
+            Call("GoBack");
+            field.SetValue(screen, was); Strings.Ui = (Lang)was;
+            Call("ShowModes");
+            yield return 1.0;
+            Press(Strings.Get("eco.mode.play"), Get<VisualElement>("home").Q("mode-Quiz"));
             yield return 3.0;
             var quiz = Get<LadderGame>("game");
             var question = Get<Label>("quizText");
-            Check(question.text.StartsWith(quiz.Level.clues[0]) && question.worldBound.height > 20, "soru ekranda");
+            Check(quiz.Level.clues[0].Equals(question.userData) && question.worldBound.height > 20, "soru ekranda");
             Shot("soru");
+            // the longest question must fit
+            string shortOne = quiz.Level.clues[0];
+            quiz.Level.clues[0] = "Atasözü ____ " + new string('x', 3) + " bir sözcüğü veya kavramı kabul edilenin dışında başka anlamlara gelecek biçimde kullanma";
+            Call("RefreshLadder");
+            yield return 0.8;
+            Shot("uzun");
+            Check(question.worldBound.height < 230, "en uzun soru kutuya sığıyor");
+            quiz.Level.clues[0] = shortOne;
+            Call("RefreshLadder");
             yield return 1.0;
             Call("OnWord", quiz.Words[0]);
             yield return 2.0;
-            Check(question.text.StartsWith(quiz.Level.clues[1]), "doğru cevaptan sonra sıradaki soru geldi");
+            Check(quiz.Level.clues[1].Equals(question.userData), "doğru cevaptan sonra sıradaki soru geldi");
             Shot("soru2");
             for (int k = 1; k < quiz.Words.Length; k++) { Call("OnWord", quiz.Words[k]); yield return 1.5; if (k == quiz.Words.Length - 2) Shot("soru3"); }
             for (int k = 0; k < 40 && !Get<bool>("holdHud"); k++) yield return 0.25;

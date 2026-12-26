@@ -68,7 +68,7 @@ namespace KelimeZirvesi.Game
         VisualElement trophyBadge;
         enum PlayMode { Adventure, Puzzle, Endless, Quiz }
         VisualElement quizBox;
-        Label quizText;
+        Label quizText, quizCount;
         PlayMode mode = PlayMode.Adventure;
         int adventureLevel = 1, endlessCleared, endlessLast;
         string endlessRun;
@@ -118,9 +118,10 @@ namespace KelimeZirvesi.Game
             }
             InitCommerce();
             BuildLayout();
-            IntroScreen.Show(ui.Root);
             if (continueFromSave) level = Mathf.Max(level, eco.Store.Unlocked(language));
             LoadLevel(level);
+            ShowHome(false);
+            IntroScreen.Show(ui.Root);
             InitCloud();
             if (eco.Daily.Status() == LoginStatus.Available) StartCoroutine(ShowDailySoon());
         }
@@ -178,13 +179,15 @@ namespace KelimeZirvesi.Game
             titleBox.style.flexDirection = FlexDirection.Row;
             titleBox.style.alignItems = Align.Center;
             titleBox.style.paddingLeft = 16;
-            var modeIcon = Ui.Icon("star_on", 66);
-            modeIcon.style.marginRight = 8;
+            var modeIcon = new VisualElement { pickingMode = PickingMode.Ignore };
+            modeIcon.style.width = modeIcon.style.height = 60;
+            modeIcon.style.marginRight = 10; modeIcon.style.flexShrink = 0;
+            modeIcon.generateVisualContent += DrawHouse;
             titleBox.Add(modeIcon);
             title = Ui.Text("", 44, Color.white, 2);
             titleBox.Add(title);
             hud.Add(titleBox);
-            // tapping the title opens the play modes (adventure, daily puzzle, endless)
+            // tapping the title opens the home screen with the play modes
             titleBox.AddManipulator(new Clickable(() => { Ui.Press(titleBox); ShowModes(); }));
 
             // A compact event banner above the wheel, outside the word tower.
@@ -240,21 +243,7 @@ namespace KelimeZirvesi.Game
             ladder.pickingMode = PickingMode.Ignore;
             ui.World.Add(ladder);
 
-            // Question mode: the question of the blue row, over the sky at the top of the world.
-            quizBox = new VisualElement { name = "quiz", pickingMode = PickingMode.Ignore };
-            quizBox.style.position = Position.Absolute;
-            quizBox.style.top = 14; quizBox.style.left = quizBox.style.right = 44;
-            quizBox.style.minHeight = 130;
-            quizBox.style.paddingLeft = quizBox.style.paddingRight = 34;
-            quizBox.style.paddingTop = quizBox.style.paddingBottom = 18;
-            quizBox.style.justifyContent = Justify.Center;
-            quizBox.style.backgroundColor = new Color(.05f, .13f, .25f, .93f);
-            quizBox.Radius(34).Border(4, new Color(.43f, 1f, .98f, .85f));
-            quizText = Ui.Text("", 42, Color.white);
-            quizText.style.whiteSpace = WhiteSpace.Normal;
-            quizBox.Add(quizText);
-            quizBox.style.display = DisplayStyle.None;
-            ui.World.Add(quizBox);
+            BuildQuizBox();
 
 
             // Controls: preview word, then shuffle | wheel | hint
@@ -543,8 +532,7 @@ namespace KelimeZirvesi.Game
         void RefreshLadder()
         {
             var clues = game.Level.clues;
-            quizBox.style.display = clues != null && game.Active >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (clues != null && game.Active >= 0) quizText.text = clues[game.Active];
+            RefreshQuizBox(clues);
             bool waiting = game.Active >= 0 && game.FoundCount > game.Active;
             nextStep.style.display = waiting ? DisplayStyle.Flex : DisplayStyle.None;
             routeBar.style.display = waiting ? DisplayStyle.None : DisplayStyle.Flex;
@@ -683,9 +671,9 @@ namespace KelimeZirvesi.Game
 
         IEnumerator ShowDailySoon()
         {
-            while (IntroScreen.Showing) yield return null;
+            while (IntroScreen.Showing || HomeShowing) yield return null;
             yield return new WaitForSeconds(0.8f);
-            if (overlay.style.display != DisplayStyle.Flex) ShowDaily();
+            if (overlay.style.display != DisplayStyle.Flex && !HomeShowing) ShowDaily();
         }
 
         IEnumerator ShowEndLater(bool won, float delay)
@@ -1186,68 +1174,15 @@ namespace KelimeZirvesi.Game
             return Strings.Fmt("eco.event.kind." + ev.kind, ev.multiplier) + "  ·  " + time;
         }
 
-        /// Adventure, today's puzzle and endless mode, with the running event.
+        /// The home screen, over the running game.
         void ShowModes()
         {
             if (game != null && (game.Complete || game.Failed)) return;
             if (overlay.style.display == DisplayStyle.Flex && holdHud) return;
             CloseHintTray();
             wheel.ClearSelection();
-            overlay.Clear();
-            var card = Card(Strings.Get("eco.mode.title"), 980);
-            var body = card[0];
-            body.style.paddingLeft = body.style.paddingRight = 30;
-            var ev = eco.Events.Active();
-            if (ev != null)
-            {
-                var banner = PanelChip(84);
-                banner.style.height = 84; banner.style.paddingLeft = banner.style.paddingRight = 26; banner.style.paddingBottom = 6;
-                banner.style.justifyContent = Justify.Center; banner.style.marginBottom = 10;
-                banner.Add(Ui.Text(EventLine(ev), 32, Color.white, 3));
-                body.Add(banner);
-            }
-            VisualElement ModeRow(PlayMode target, string icon, string name, string sub, string button, Action go)
-            {
-                var row = ShopRow(icon, name, sub);
-                row.style.height = StyleKeyword.Auto;
-                row.style.width = Length.Percent(100);
-                row.style.minHeight = 140;
-                row.style.paddingTop = row.style.paddingBottom = 14;
-                var texts = row[1];
-                texts.style.flexShrink = 1;
-                texts.style.flexGrow = 1;
-                texts.style.flexBasis = 0;
-                var subLabel = texts.childCount > 1 ? texts[1] as Label : null;
-                if (subLabel != null) { subLabel.style.whiteSpace = WhiteSpace.Normal; subLabel.style.unityTextAlign = TextAnchor.UpperLeft; }
-                // Resuming must keep the current ladder, hint usage and endless streak.
-                bool active = mode == target;
-                if (active) go = CloseOverlay;
-                var btn = Ui.Button(active ? Strings.Get("resume") : button, active ? "btn_blue" : "btn_green", go, 210, 100);
-                btn.style.flexShrink = 0;
-                btn.style.marginLeft = 12;
-                row.Add(btn);
-                return row;
-            }
-            body.Add(ModeRow(PlayMode.Adventure, "star_on", Strings.Get("eco.mode.adventure"), $"{Strings.Get("level")} {adventureLevel}",
-                Strings.Get("eco.mode.play"), BackToAdventure));
-            string puzzleSub = eco.Modes.PuzzleSolvedToday
-                ? Strings.Fmt("eco.mode.puzzleDone", eco.Modes.PuzzleStreak)
-                : Strings.Get("eco.mode.puzzleReward").Replace("{c}", eco.Config.puzzleCoins.ToString()).Replace("{d}", eco.Config.puzzleDiamonds.ToString());
-            body.Add(ModeRow(PlayMode.Puzzle, "quest", Strings.Get("eco.mode.puzzle"), puzzleSub, Strings.Get("eco.mode.play"), StartPuzzle));
-            string endlessSub = Strings.Get("eco.mode.endlessSub").Replace("{best}", eco.Store.Data.endlessBest.ToString())
-                .Replace("{c}", eco.Config.endlessCoins.ToString()).Replace("{n}", eco.Config.endlessDiamondsEvery.ToString());
-            body.Add(ModeRow(PlayMode.Endless, "trophy", Strings.Get("eco.mode.endless"), endlessSub, Strings.Get("eco.mode.start"), StartEndless));
-            if (language == Lang.tr && Quiz.Count > 0)   // the questions are Turkish only
-                body.Add(ModeRow(PlayMode.Quiz, "hint_bulb", "Soru modu", $"Soruyu oku, cevabı harflerden bul. Bölüm {eco.Modes.QuizLevel} · {eco.Config.quizCoins} altın",
-                    Strings.Get("eco.mode.play"), StartQuiz));
-            var note = Ui.Text(Strings.Get("eco.mode.note"), 30, new Color(0.19f,0.33f,0.49f));
-            note.style.whiteSpace = WhiteSpace.Normal;
-            note.style.marginTop = 12;
-            body.Add(note);
-            var close = DismissButton("eco.shop.close", CloseOverlay);
-            close.style.marginTop = 16;
-            body.Add(close);
-            OpenOverlay(card);
+            CloseOverlay();
+            ShowHome(true);
         }
 
         void BackToAdventure()
@@ -1400,7 +1335,7 @@ namespace KelimeZirvesi.Game
                 var stop = Ui.Button(Strings.Get("eco.mode.stop"), "btn_orange", () =>
                 {
                     if (collecting) return;
-                    holdHud = false; RefreshWallet(false); BackToAdventure();
+                    holdHud = false; RefreshWallet(false); BackToAdventure(); ShowHome(true);
                 }, 420, 110);
                 stop.style.marginTop = 14;
                 b.Add(stop);
@@ -2359,12 +2294,13 @@ namespace KelimeZirvesi.Game
         void GoBack()
         {
             if (watching || IntroScreen.Showing) return;
-            if (overlay.style.display == DisplayStyle.Flex)
+            if (HomeShowing && homeFromGame) { HideHome(); return; }
+            if (!HomeShowing && overlay.style.display == DisplayStyle.Flex)
             {
                 (overlay.Q("dismiss")?.userData as Action)?.Invoke();
                 return;
             }
-            if (hintTray != null && hintTray.style.display == DisplayStyle.Flex) { CloseHintTray(); return; }
+            if (!HomeShowing && hintTray != null && hintTray.style.display == DisplayStyle.Flex) { CloseHintTray(); return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
             using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
