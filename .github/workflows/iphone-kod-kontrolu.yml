@@ -12,7 +12,12 @@ permissions:
   contents: read
 jobs:
   derle:
-    runs-on: macos-26
+    # Two kinds of Mac, because GitHub sometimes has no free one of a kind; one green result is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +26,7 @@ jobs:
       - name: Derle
         run: |
           set -o pipefail
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
           xcodebuild -version
           mkdir -p "$RUNNER_TEMP/kz/Sources/KZBridge"
           cp unity/Assets/KelimeZirvesi/Plugins/iOS/KZBridge.swift "$RUNNER_TEMP/kz/Sources/KZBridge/"
