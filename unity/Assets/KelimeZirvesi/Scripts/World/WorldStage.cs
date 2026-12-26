@@ -26,6 +26,22 @@ namespace KelimeZirvesi.World
         public float minDistance = 11f;
         public float followSpeed = 2.5f;
 
+        void Start()
+        {
+            // The painted valley includes the ground and distant forest.
+            foreach (var child in new[] { "Snow Ground", "Scenery" })
+            {
+                var old = transform.Find(child);
+                if (old != null) old.gameObject.SetActive(false);
+            }
+            RenderSettings.fogColor = new Color(0.75f, 0.87f, 0.99f);
+            RenderSettings.ambientSkyColor = new Color(0.71f, 0.85f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.62f, 0.77f, 0.97f);
+            var key = RenderSettings.sun;
+            if (key == null) key = FindFirstObjectByType<Light>();
+            if (key != null) key.color = new Color(1f, 0.94f, 0.84f);
+        }
+
         float camY, camTargetY;
         int lastW, lastH;
 
@@ -38,7 +54,7 @@ namespace KelimeZirvesi.World
             StopAllCoroutines();
             tower.Build(words, letter);
             tower.SetActive(0);
-            climber.SetPosition(new Vector3(tower.LadderX[0] + 1.3f, 0, Tower3D.StandZ));
+            climber.SetPosition(new Vector3(Tower3D.LadderX, 0, Tower3D.ClimbZ));
             camTargetY = camY = FocusY(-1);
             UpdateCamera(true);
         }
@@ -63,7 +79,7 @@ namespace KelimeZirvesi.World
 
         IEnumerator ClimbLater(int from, int to, bool complete, Action finished)
         {
-            yield return new WaitForSeconds(0.35f);
+            yield return new WaitForSeconds(0.16f);
             camTargetY = FocusY(to);
             bool done = false;
             climber.Travel(Route(from, to), () => done = true);
@@ -77,33 +93,29 @@ namespace KelimeZirvesi.World
         IEnumerator Finish(Action finished)
         {
             camTargetY = tower.SummitY;
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(0.22f);
             int n = tower.Count;
             var path = Route(n - 1, n);
-            path.Add(new Climber.PathPoint(0.3f, tower.SummitY, Tower3D.StandZ, Climber.Leg.Walk));
+            path.Add(new Climber.PathPoint(0.3f, tower.SummitY, -0.19f, Climber.Leg.Walk));
             bool done = false;
             climber.Travel(path, () => done = true);
             while (!done) yield return null;
             climber.Celebrate();
-            yield return new WaitForSeconds(1.2f);
+            yield return new WaitForSeconds(0.66f);
             finished?.Invoke();
         }
 
-        /// Route from standing on level `from` (-1 = ground) up to level `to`: walk to each
-        /// ladder, step onto it, climb, step off onto the next ledge.
+        /// All waypoints stay on the same vertical axis, even across pre-solved words.
         List<Climber.PathPoint> Route(int from, int to)
         {
             var pts = new List<Climber.PathPoint>();
             for (int k = from + 1; k <= to; k++)
             {
-                float x = tower.LadderX[k], y0 = tower.StandY(k - 1), y1 = tower.StandY(k);
-                pts.Add(new Climber.PathPoint(x, y0, Tower3D.StandZ, Climber.Leg.Walk));
-                pts.Add(new Climber.PathPoint(x, y0, Tower3D.ClimbZ, Climber.Leg.Step));
-                // small waypoints so the climb has a rhythm (and a sound hook)
+                float y0 = tower.StandY(k - 1), y1 = tower.StandY(k);
                 int steps = Mathf.Max(2, Mathf.RoundToInt((y1 - y0) / 0.6f));
                 for (int s = 1; s <= steps; s++)
-                    pts.Add(new Climber.PathPoint(x, Mathf.Lerp(y0, y1, s / (float)steps), Tower3D.ClimbZ, Climber.Leg.Climb, () => ClimbStep?.Invoke()));
-                pts.Add(new Climber.PathPoint(x, y1, Tower3D.StandZ, Climber.Leg.Step));
+                    pts.Add(new Climber.PathPoint(Tower3D.LadderX, Mathf.Lerp(y0, y1, s / (float)steps),
+                        Tower3D.ClimbZ, Climber.Leg.Climb, () => ClimbStep?.Invoke()));
             }
             return pts;
         }
@@ -124,7 +136,9 @@ namespace KelimeZirvesi.World
                 p.m12 = -(bottomInset - topInset);
                 cam.projectionMatrix = p;
             }
-            camY = snap ? camTargetY : Mathf.Lerp(camY, camTargetY, 1 - Mathf.Exp(-followSpeed * Time.deltaTime));
+            // Do not jump ahead of the climber when several answers arrive together.
+            float followY = climber.Busy ? Mathf.Min(camTargetY, climber.transform.localPosition.y + 0.45f) : camTargetY;
+            camY = snap ? camTargetY : Mathf.Lerp(camY, followY, 1 - Mathf.Exp(-followSpeed * 1.38f * Time.deltaTime));
             float aspect = cam.aspect;
             float visibleH = Mathf.Max(0.1f, 1 - topInset - bottomInset);
             float tanHalf = Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
@@ -136,6 +150,7 @@ namespace KelimeZirvesi.World
             float y = camY + (0.5f - climberAnchor) * gapH;
             cam.transform.position = new Vector3(1.0f, y + 0.8f, -dist);
             cam.transform.LookAt(new Vector3(0.2f, y - 0.3f, 0));
+            tower.FrameValley(cam, camY, topInset, bottomInset);
         }
     }
 }

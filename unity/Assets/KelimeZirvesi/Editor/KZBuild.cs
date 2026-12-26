@@ -18,6 +18,7 @@ namespace KelimeZirvesi.EditorTools
         [MenuItem("Kelime Zirvesi/Android Test APK Oluştur")]
         public static void BuildAndroid()
         {
+            KZEconomyTests.Run();
             if (!File.Exists(GameScene)) KZWorldSetup.BuildGameScene();
             var android = NamedBuildTarget.Android;
             PlayerSettings.companyName = "Kelime Zirvesi";
@@ -44,7 +45,7 @@ namespace KelimeZirvesi.EditorTools
                 options = BuildOptions.None,
             });
             var s = report.summary;
-            string msg = $"Kelime Zirvesi Android build: {s.result}, hata={s.totalErrors}, boyut={s.totalSize / (1024f * 1024f):F1} MB, süre={s.totalTime.TotalMinutes:F1} dk -> {ApkPath}";
+            string msg = $"Kelime Zirvesi Android build: {s.result}, hata={s.totalErrors}, boyut={(System.IO.File.Exists(ApkPath) ? new System.IO.FileInfo(ApkPath).Length : 0) / (1024f * 1024f):F1} MB, süre={s.totalTime.TotalMinutes:F1} dk -> {ApkPath}";
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(ApkPath), "build_result.txt"), msg);
             if (s.result == BuildResult.Succeeded) Debug.Log(msg); else Debug.LogError(msg);
         }

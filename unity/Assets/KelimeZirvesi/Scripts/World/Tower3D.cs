@@ -1,7 +1,4 @@
-// Stage 4: the word tower (port of src/three/ladder.ts). One floating rock ledge per word,
-// stacked and staggered against a misty rock column, joined by short wooden ladders.
-// Letter tiles sit along the front of each ledge. Coordinates: +x right, +y up, the camera
-// looks along +z, so the ledge fronts face -z and the ladders stand behind them.
+// A single continuous ascent alongside the word shelves. The camera looks along +z.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,10 +9,11 @@ namespace KelimeZirvesi.World
     public class Tower3D : MonoBehaviour
     {
         /// Vertical distance between word ledges.
-        public const float RungGap = 1.75f, FirstRung = 2.15f;   // first ledge clears the climber's head
-        /// z of the walkway behind the letter tiles, of the ladders and of a climber on a ladder.
-        public const float StandZ = 0.12f, LadderZ = 0.72f, ClimbZ = 0.5f;
-        const float Top = 0.13f, Depth = 0.9f;
+        public const float RungGap = 2.19f, FirstRung = 2.22f;   // first ledge clears the climber's head
+        // The rails run in front of the shelves, leaving a clear lane beside every word.
+        public const float LadderX = -2.12f, LadderZ = -0.60f, ClimbZ = -0.83f;
+        const float ShelfCenter = 0.18f, ShelfWidth = 6.14f, WordCenter = 0.77f;
+        const float Top = 0.13f;
 
         [Header("Materials")]
         public Material rock;
@@ -30,61 +28,126 @@ namespace KelimeZirvesi.World
         public GameObject chestPrefab;
         public GameObject[] ledgeDecor;
 
-        static readonly Color Ink = new Color(0.27f, 0.15f, 0.06f);
-        static readonly Color ColumnTint = new Color(0.78f, 0.86f, 1.05f);
-        // Word Tiles faces (Resources/Tiles): blue glass = still empty, white = hinted, gold = found.
-        static Texture2D emptyFace, hintFace, foundFace;
+        static readonly Color Ink = new Color(0.045f, 0.095f, 0.19f);
+        Material valley, beam, letters, veil, skyVeil;
+        Transform backdrop, lowerVeil, upperVeil;
+        Mesh panel;
+
+        void EnsureArtwork()
+        {
+            if (panel != null) return;
+            var shader = Resources.Load<Shader>("Alpine/Alpine");
+            Material Layer(float kind, string art = null)
+            {
+                var m = new Material(shader);
+                m.SetFloat("_Kind", kind);
+                if (art != null) m.mainTexture = Resources.Load<Texture2D>("Alpine/" + art);
+                return m;
+            }
+            valley = Layer(0, "Valley");
+            beam = Layer(1, "Beam");
+            letters = Layer(2);
+            panel = new Mesh { name = "Alpine panel" };
+            panel.vertices = new[] { new Vector3(-.5f,-.5f,0),new Vector3(-.5f,.5f,0),new Vector3(.5f,.5f,0),new Vector3(.5f,-.5f,0) };
+            panel.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            panel.triangles = new[] { 0,1,2, 2,3,0 };
+            panel.RecalculateBounds();
+            backdrop = Panel(transform, valley, "Valley");
+            // Restore the same valley behind the HUD and controls so old answers
+            // disappear smoothly and the whole playable area stays unobscured.
+            veil = new Material(valley) { renderQueue = 3100 };
+            veil.SetFloat("_WriteDepth", 0);
+            veil.SetFloat("_Veil", 1);
+            lowerVeil = Panel(transform, veil, "Foreground pines");
+            skyVeil = new Material(veil);
+            upperVeil = Panel(transform, skyVeil, "High clouds");
+        }
+
+        Transform Panel(Transform parent, Material mat, string label)
+        {
+            var obj = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
+            obj.transform.SetParent(parent, false);
+            obj.GetComponent<MeshFilter>().sharedMesh = panel;
+            var renderer = obj.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = mat;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return obj.transform;
+        }
+
+        public void FrameValley(Camera cam, float height, float top, float bottom)
+        {
+            if (backdrop == null) return;
+            const float depth = 65;
+            var center = cam.ViewportToWorldPoint(new Vector3(.5f,.5f,depth));
+            float h = 2 * depth * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * .5f);
+            backdrop.SetPositionAndRotation(center, cam.transform.rotation);
+            backdrop.localScale = new Vector3(h * cam.aspect * 1.005f, h * 1.005f, 1);
+            float lift = Mathf.Clamp01(height / Mathf.Max(1, SummitY));
+            valley.SetFloat("_Lift", lift);
+            veil.SetFloat("_Lift", lift);
+            skyVeil.SetFloat("_Lift", lift);
+            veil.SetVector("_SafeZone", new Vector4(bottom, 1f-top, 0, bottom+.04f));
+            skyVeil.SetVector("_SafeZone", new Vector4(bottom, 1f-top, 1-top-.04f, 1));
+            void FrameStrip(Transform strip, float low, float high)
+            {
+                float z = Mathf.Max(cam.nearClipPlane + .2f, 1f);
+                var pt = cam.ViewportToWorldPoint(new Vector3(.5f, (low + high) * .5f, z));
+                strip.SetPositionAndRotation(pt, cam.transform.rotation);
+                strip.localScale = new Vector3(h * z / depth * cam.aspect * 1.005f, h * z / depth * (high-low), 1);
+            }
+            FrameStrip(lowerVeil, 0, bottom+.04f);
+            FrameStrip(upperVeil, 1-top-.04f, 1);
+        }
+
+        void OnDestroy()
+        {
+            Destroy(panel);
+            Destroy(beam);
+            Destroy(valley);
+            Destroy(veil);
+            Destroy(skyVeil);
+            Destroy(letters);
+            Destroy(flagMesh);
+        }
 
         public static float RungY(int i) => i < 0 ? 0 : FirstRung + i * RungGap;
         /// Height of the walkable surface of a level (-1 = ground).
         public float StandY(int level) => level < 0 ? 0 : RungY(level) + Top;
 
         public float SummitY { get; private set; }
-        /// LadderX[k] leads from level k-1 (or the ground) up to level k; k = words.Length is the summit.
-        public readonly List<float> LadderX = new List<float>();
         public int Count => rungs.Count;
 
-        class Tile { public Transform body; public Renderer rend; public TextMesh text; public TileState state; public float anim, spin, size; public Color glow; }
+        class Tile { public Transform body; public Renderer rend; public TextMesh text; public TileState state; public float anim, spin, size; }
         class Rung { public Transform root; public List<Tile> tiles = new List<Tile>(); public float shake; public Vector3 basePos; }
 
         readonly List<Rung> rungs = new List<Rung>();
         Transform content, flag;
-        int active = -1;
         float time;
         MaterialPropertyBlock mpb;
-        static Mesh cone;
 
         /// Rebuild the tower for a level. `letter(i, p)` is the shown (upper-case) letter.
         public void Build(string[] words, System.Func<int, int, string> letter)
         {
+            StopAllCoroutines();
             if (content != null) Destroy(content.gameObject);
             if (flagMesh != null) { Destroy(flagMesh); flagMesh = null; }
             content = new GameObject("Tower").transform;
             content.SetParent(transform, false);
             rungs.Clear();
-            LadderX.Clear();
             mpb ??= new MaterialPropertyBlock();
-            if (emptyFace == null)
-            {
-                emptyFace = Resources.Load<Texture2D>("Tiles/tile_glass");
-                hintFace = Resources.Load<Texture2D>("Tiles/tile_white");
-                foundFace = Resources.Load<Texture2D>("Tiles/tile_gold");
-            }
+            EnsureArtwork();
             int n = words.Length;
 
-            var spans = new List<Vector2> { new Vector2(-4.5f, 4.5f) };  // ground
             for (int i = 0; i < n; i++)
             {
                 string w = words[i];
                 float y = RungY(i);
-                float gap = Mathf.Min(0.78f, 4.6f / w.Length);
-                float size = gap * 0.9f;
-                float width = Mathf.Min(7f, w.Length * gap + 2.1f);
-                float cx = (i % 2 == 1 ? 0.3f : -0.3f) + 0.2f;
-                spans.Add(new Vector2(cx - width / 2, cx + width / 2));
-                var rung = new Rung { root = Ledge(width, y, cx, i) };
+                float gap = Mathf.Min(0.84f, 4.6f / w.Length);
+                float size = gap * 0.935f;
+                var rung = new Rung { root = Ledge(ShelfWidth, y, ShelfCenter, i) };
                 rung.basePos = rung.root.localPosition;
-                float tx0 = -((w.Length - 1) * gap) / 2;
+                float tx0 = WordCenter - ShelfCenter - (w.Length - 1) * gap / 2;
                 for (int p = 0; p < w.Length; p++)
                 {
                     var t = MakeTile(rung.root, new Vector3(tx0 + p * gap, Top + size / 2 + 0.02f, -0.2f), size, letter(i, p));
@@ -96,8 +159,7 @@ namespace KelimeZirvesi.World
 
             // Summit ledge with a flag and a treasure chest
             SummitY = RungY(n) + Top;
-            spans.Add(new Vector2(-2.6f, 2.6f));
-            Ledge(5.2f, RungY(n), 0, n);
+            Ledge(ShelfWidth, RungY(n), ShelfCenter, n);
             BuildFlag(new Vector3(1.8f, SummitY, 0.2f));
             if (chestPrefab != null)
             {
@@ -107,67 +169,23 @@ namespace KelimeZirvesi.World
                 chest.transform.localScale = Vector3.one * 0.7f;
             }
 
-            // Ladders alternate sides and stand where two neighbouring ledges overlap.
-            for (int k = 0; k <= n; k++)
-            {
-                Vector2 a = spans[k], b = spans[k + 1];
-                float lo = Mathf.Max(a.x, b.x), hi = Mathf.Min(a.y, b.y);
-                float x = k % 2 == 0 ? lo + 0.55f : hi - 0.55f;
-                LadderX.Add(x);
-                Ladder(x, k == 0 ? 0 : RungY(k - 1) + Top, RungY(k) + Top + 0.75f);
-            }
+            Ladder(LadderX, 0, SummitY + 0.42f);
+            // Tension cable behind the right-hand brass fasteners.
+            float cableLength = SummitY - FirstRung;
+            var cable = Box(content, wood, "Cable", new Vector3(2.82f, FirstRung + cableLength * .5f, .17f),
+                new Vector3(.055f, cableLength, .055f));
+            TintLadder(cable);
 
-            // The misty rock column the ledges cling to
-            float h = SummitY + 6f;
-            var column = Prim(PrimitiveType.Cylinder, content, rock, "Column");
-            column.localPosition = new Vector3(0.2f, h / 2 - 2f, 3.9f);
-            column.localScale = new Vector3(6.2f, h / 2, 6.2f);
-            // the cylinder's UVs wrap once around and once up: tile the rock by its real size
-            var block = new MaterialPropertyBlock();
-            block.SetVector("_BaseMap_ST", new Vector4(6.2f * Mathf.PI / TexMetres, h / TexMetres, 0, 0));
-            // the warm sunset light turns grey rock brown: pull it back to a cool stone
-            block.SetColor("_BaseColor", ColumnTint);
-            column.GetComponent<Renderer>().SetPropertyBlock(block);
-            var cap = Prim(PrimitiveType.Sphere, content, snow, "ColumnCap");
-            cap.localPosition = new Vector3(0.2f, h - 2f, 3.9f);
-            cap.localScale = new Vector3(6.4f, 1.4f, 6.4f);
-            active = -1;
         }
-
-        // ---------------- pieces ----------------
 
         Transform Ledge(float width, float y, float cx, int i)
         {
             var g = new GameObject("Ledge " + i).transform;
             g.SetParent(content, false);
             g.localPosition = new Vector3(cx, y, 0);
-            Box(g, rock, "Rock", new Vector3(0, -0.12f, 0), new Vector3(width, 0.42f, Depth));
-            Box(g, snow, "Snow", new Vector3(0, Top - 0.07f, 0), new Vector3(width + 0.12f, 0.14f, Depth + 0.1f));
-            // icicles under the front edge
-            int count = Mathf.FloorToInt(width * 2.2f);
-            for (int k = 0; k < count; k++)
-            {
-                float len = 0.3f * (0.4f + ((k * 7919 + i * 131) % 100) / 100f);
-                var d = new GameObject("Icicle", typeof(MeshFilter), typeof(MeshRenderer)).transform;
-                d.SetParent(g, false);
-                d.GetComponent<MeshFilter>().sharedMesh = Cone();
-                d.GetComponent<MeshRenderer>().sharedMaterial = ice;
-                d.localPosition = new Vector3(-width / 2 + 0.25f + (k + 0.5f) * ((width - 0.5f) / count), -0.33f, -Depth / 2 + 0.1f);
-                d.localScale = new Vector3(0.1f + len * 0.2f, len, 0.1f + len * 0.2f);
-            }
-            // a little decoration at the end without a ladder
-            if (ledgeDecor != null && ledgeDecor.Length > 0 && i % 2 == 0)
-            {
-                var prefab = ledgeDecor[i % ledgeDecor.Length];
-                if (prefab != null)
-                {
-                    float end = i % 2 == 0 ? 1 : -1;
-                    var deco = Instantiate(prefab, g);
-                    deco.transform.localPosition = new Vector3(end * (width / 2 - 0.4f), Top, 0.2f);
-                    deco.transform.localRotation = Quaternion.Euler(0, i * 47, 0);
-                    deco.transform.localScale = Vector3.one * 0.6f;
-                }
-            }
+            var shelf = Panel(g, beam, "Snowy timber");
+            shelf.localPosition = new Vector3(0, Top - 0.17f, -0.32f);
+            shelf.localScale = new Vector3(width, 0.52f, 1);
             return g;
         }
 
@@ -179,21 +197,44 @@ namespace KelimeZirvesi.World
             float h = y1 - y0;
             foreach (float sx in new[] { -0.3f, 0.3f })
             {
-                Box(g, wood, "Rail", new Vector3(sx, h / 2, 0), new Vector3(0.09f, h, 0.09f));
+                var rail = Box(g, wood, "Rail", new Vector3(sx, h / 2, 0), new Vector3(0.115f, h, 0.115f));
+                TintLadder(rail);
+                for (int i = 0; i <= Count; i++)
+                {
+                    var pin = Prim(PrimitiveType.Sphere, g, metal, "Brass rivet");
+                    pin.localPosition = new Vector3(sx, StandY(i) - .18f, -.057f);
+                    pin.localScale = new Vector3(.105f, .105f, .055f);
+                    mpb.Clear();
+                    mpb.SetColor("_BaseColor", new Color(1f, .65f, .12f));
+                    pin.GetComponent<Renderer>().SetPropertyBlock(mpb);
+                }
             }
-            int n = Mathf.Max(2, Mathf.FloorToInt(h / 0.34f));
-            for (int k = 1; k < n; k++)
+            // Align the top rung of each span with the climber's feet at rest.
+            for (int floor = 0; floor <= Count; floor++)
             {
-                var r = Prim(PrimitiveType.Cylinder, g, wood, "Rung");
-                r.localRotation = Quaternion.Euler(0, 0, 90);
-                r.localPosition = new Vector3(0, k * h / n, 0);
-                r.localScale = new Vector3(0.07f, 0.31f, 0.07f);
+                float low = StandY(floor - 1), high = StandY(floor);
+                int steps = Mathf.RoundToInt((high - low) / 0.35f);
+                for (int k = 1; k <= steps; k++)
+                {
+                    var r = Prim(PrimitiveType.Cylinder, g, wood, "Rung");
+                    r.localRotation = Quaternion.Euler(0, 0, 90);
+                    r.localPosition = new Vector3(0, Mathf.Lerp(low, high, k / (float)steps) - 0.04f, 0);
+                    r.localScale = new Vector3(0.085f, 0.32f, 0.085f);
+                    TintLadder(r);
+                }
             }
+        }
+
+        void TintLadder(Transform part)
+        {
+            mpb.Clear();
+            mpb.SetColor("_BaseColor", new Color(1.30f, 0.82f, 0.49f));
+            part.GetComponent<Renderer>().SetPropertyBlock(mpb);
         }
 
         Tile MakeTile(Transform parent, Vector3 pos, float size, string ch)
         {
-            var body = Prim(PrimitiveType.Cube, parent, tile, "Tile " + ch);
+            var body = Panel(parent, letters, "Tile " + ch);
             body.localPosition = pos;
             body.localScale = new Vector3(size, size, 0.12f);
             var t = new Tile { body = body, rend = body.GetComponent<Renderer>(), size = size };
@@ -227,10 +268,10 @@ namespace KelimeZirvesi.World
             flag.SetParent(content, false);
             flag.localPosition = at;
             var pole = Prim(PrimitiveType.Cylinder, flag, metal, "Pole");
-            pole.localPosition = new Vector3(0, 1.5f, 0);
-            pole.localScale = new Vector3(0.09f, 1.5f, 0.09f);
+            pole.localPosition = new Vector3(0, .9f, 0);
+            pole.localScale = new Vector3(0.09f, .9f, 0.09f);
             var knob = Prim(PrimitiveType.Sphere, flag, metal, "Knob");
-            knob.localPosition = new Vector3(0, 3.05f, 0);
+            knob.localPosition = new Vector3(0, 1.85f, 0);
             knob.localScale = Vector3.one * 0.24f;
             var gold = new MaterialPropertyBlock();
             gold.SetColor("_BaseColor", new Color(1f, 0.78f, 0.2f));
@@ -239,7 +280,7 @@ namespace KelimeZirvesi.World
             // a cloth grid, both faces, waved in Update
             var cloth = new GameObject("Cloth");
             cloth.transform.SetParent(flag, false);
-            cloth.transform.localPosition = new Vector3(0.05f, 2.92f - FlagH, 0);
+            cloth.transform.localPosition = new Vector3(0.05f, 1.72f - FlagH, 0);
             int vx = FlagCols + 1, vy = FlagRows + 1, n = vx * vy;
             flagVerts = new Vector3[n * 2];
             var uv = new Vector2[n * 2];
@@ -365,33 +406,19 @@ namespace KelimeZirvesi.World
             return m;
         }
 
-        /// A unit cone pointing down (tip at y = -1, base at y = 0).
-        static Mesh Cone()
-        {
-            if (cone != null) return cone;
-            const int seg = 6;
-            var v = new List<Vector3>();
-            var tris = new List<int>();
-            for (int k = 0; k < seg; k++)
-            {
-                float a0 = k * Mathf.PI * 2 / seg, a1 = (k + 1) * Mathf.PI * 2 / seg;
-                int b = v.Count;
-                v.Add(new Vector3(Mathf.Cos(a0) * 0.5f, 0, Mathf.Sin(a0) * 0.5f));
-                v.Add(new Vector3(Mathf.Cos(a1) * 0.5f, 0, Mathf.Sin(a1) * 0.5f));
-                v.Add(new Vector3(0, -1, 0));
-                tris.AddRange(new[] { b, b + 1, b + 2 });
-            }
-            cone = new Mesh { name = "Icicle" };
-            cone.SetVertices(v);
-            cone.SetTriangles(tris, 0);
-            cone.RecalculateNormals();
-            cone.RecalculateBounds();
-            return cone;
-        }
-
         // ---------------- state ----------------
 
-        public void SetActive(int i) => active = i;
+        public void SetActive(int i)
+        {
+            for (int row = 0; row < rungs.Count; row++)
+                foreach (var t in rungs[row].tiles)
+                {
+                    if (t.state != TileState.Empty) continue;
+                    t.rend.GetPropertyBlock(mpb);
+                    mpb.SetFloat("_State", row == i ? 1 : 0);
+                    t.rend.SetPropertyBlock(mpb);
+                }
+        }
 
         public void Reveal(int i, int p, TileState state)
         {
@@ -424,10 +451,8 @@ namespace KelimeZirvesi.World
 
         void Paint(Tile t)
         {
-            var face = t.state == TileState.Found ? foundFace : t.state == TileState.Hint ? hintFace : emptyFace;
-            t.rend.GetPropertyBlock(mpb);
-            mpb.SetColor("_BaseColor", Color.white);
-            if (face != null) mpb.SetTexture("_BaseMap", face);
+            mpb.Clear();
+            mpb.SetFloat("_State", t.state == TileState.Found ? 3 : t.state == TileState.Hint ? 2 : 0);
             t.rend.SetPropertyBlock(mpb);
             if (t.text != null)
             {
@@ -446,26 +471,16 @@ namespace KelimeZirvesi.World
                 var r = rungs[i];
                 r.shake = Mathf.Max(0, r.shake - dt * 2.5f);
                 r.root.localPosition = r.basePos + Vector3.right * (Mathf.Sin(time * 50) * r.shake * 0.12f);
-                float pulse = i == active ? 0.5f + 0.5f * Mathf.Sin(time * 4) : 0;
                 foreach (var t in r.tiles)
                 {
                     t.anim = Mathf.Max(0, t.anim - dt * 3);
-                    float s = 1 + Mathf.Sin(t.anim * Mathf.PI) * 0.35f;
+                    float s = 1 + Mathf.Sin(t.anim * Mathf.PI) * 0.21f;
                     t.body.localRotation = Quaternion.Euler(0, t.spin * t.anim * 360f, 0);
                     t.body.localScale = new Vector3(t.size * s, t.size * s, 0.12f * s);
-                    // empty tiles of the active rung breathe; revealed ones glow briefly when they pop
-                    Color glow = t.state == TileState.Empty ? Color.white * (pulse * 0.25f) : new Color(1f, 0.68f, 0f) * (t.anim * 0.8f);
-                    if (glow != t.glow)
-                    {
-                        t.glow = glow;
-                        t.rend.GetPropertyBlock(mpb);
-                        mpb.SetColor("_EmissionColor", glow);
-                        t.rend.SetPropertyBlock(mpb);
-                    }
                     if (t.text != null && t.text.gameObject.activeSelf)
                     {
                         var tr = t.text.transform;
-                        tr.position = t.body.TransformPoint(new Vector3(0, -0.04f, -0.6f));
+                        tr.position = t.body.TransformPoint(new Vector3(0, 0, -0.6f));
                         tr.rotation = t.body.rotation;
                         tr.localScale = Vector3.one * s;
                     }

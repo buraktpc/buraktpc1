@@ -1,0 +1,192 @@
+package com.kelimezirvesi.oyun;
+
+import android.app.Activity;
+import android.util.Base64;
+import androidx.annotation.Keep;
+import com.android.billingclient.api.*;
+import com.google.android.gms.ads.*;
+import com.google.android.gms.ads.rewarded.*;
+import com.google.android.ump.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.*;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+@Keep
+public final class Commerce {
+    private static final String KEY = "@PLAYKEY@";
+    private static final String UNIT = "@UNIT@";
+    private final Queue<String> events = new ConcurrentLinkedQueue<>();
+    private final Map<String,ProductDetails> products = new HashMap<>();
+    private final Map<String,String> receipts = new HashMap<>();
+    private final Activity activity;
+    private BillingClient billing;
+    private ConsentInformation consent;
+    private boolean showing, initialized, consentUpdated, buying;
+
+    public Commerce(Activity activity) {
+        this.activity = activity;
+        activity.runOnUiThread(() -> {
+            if (!KEY.isEmpty()) connect();
+            else events.add("test");
+        });
+    }
+
+    public String poll() { return events.poll(); }
+    private void status(String value) { events.add("status|" + value); }
+
+    public void watch() {
+        activity.runOnUiThread(() -> {
+            if (showing || buying || activity.isFinishing()) return;
+            showing = true;
+            status("loading");
+            if (consentUpdated && consent.canRequestAds()) { load(); return; }
+            consent = UserMessagingPlatform.getConsentInformation(activity);
+            consent.requestConsentInfoUpdate(activity, new ConsentRequestParameters.Builder().build(),
+                () -> {
+                    consentUpdated = true;
+                    privacyState();
+                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity, error -> {
+                        privacyState();
+                        if (error == null && consent.canRequestAds()) load();
+                        else finishAd("unavailable");
+                    });
+                }, e -> finishAd("unavailable"));
+        });
+    }
+    private void privacyState() {
+        events.add(consent.getPrivacyOptionsRequirementStatus() ==
+            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED ? "privacy|1" : "privacy|0");
+    }
+    public void privacy() {
+        activity.runOnUiThread(() -> {
+            if (!showing && !buying) UserMessagingPlatform.showPrivacyOptionsForm(activity, e -> {
+                if (e != null) status("unavailable");
+                privacyState();
+            });
+        });
+    }
+    private void finishAd(String state) {
+        showing = false;
+        events.add("closed");
+        if (!state.isEmpty()) status(state);
+    }
+    private void load() {
+        if (!initialized) {
+            initialized = true;
+            MobileAds.initialize(activity, ignored -> {});
+        }
+        RewardedAd.load(activity, UNIT, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+            @Override public void onAdFailedToLoad(LoadAdError error) { finishAd("unavailable"); }
+            @Override public void onAdLoaded(RewardedAd ad) {
+                if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()) {
+                    finishAd("unavailable"); return;
+                }
+                String id = UUID.randomUUID().toString();
+                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override public void onAdDismissedFullScreenContent() { finishAd(""); }
+                    @Override public void onAdFailedToShowFullScreenContent(AdError e) { finishAd("unavailable"); }
+                });
+                ad.show(activity, reward -> events.add("reward|" + id));
+            }
+        });
+    }
+
+    private void connect() {
+        billing = BillingClient.newBuilder(activity)
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+            .enableAutoServiceReconnection()
+            .setListener((result, purchases) -> activity.runOnUiThread(() -> {
+                buying = false;
+                if (result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) status("cancel");
+                else if (result.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) restore();
+                else if (result.getResponseCode() == 0 && purchases != null) handle(purchases);
+                else status("failed");
+            })).build();
+        billing.startConnection(new BillingClientStateListener() {
+            @Override public void onBillingServiceDisconnected() { products.clear(); events.add("reset"); }
+            @Override public void onBillingSetupFinished(BillingResult result) {
+                if (result.getResponseCode() == 0) { restore(); query(); }
+            }
+        });
+    }
+    public void refresh() {
+        activity.runOnUiThread(() -> {
+            if (billing != null) { restore(); query(); }
+        });
+    }
+    private void restore() {
+        billing.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP).build(), (result, list) -> {
+                if (result.getResponseCode() == 0) activity.runOnUiThread(() -> handle(list));
+            });
+    }
+    private void query() {
+        List<QueryProductDetailsParams.Product> ids = new ArrayList<>();
+        for (String id : new String[]{"kz_gems_25","kz_gems_75","kz_gems_200"})
+            ids.add(QueryProductDetailsParams.Product.newBuilder().setProductId(id)
+                .setProductType(BillingClient.ProductType.INAPP).build());
+        billing.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(ids).build(),
+            (result, data) -> activity.runOnUiThread(() -> {
+                products.clear(); events.add("reset");
+                if (result.getResponseCode() != 0) return;
+                for (ProductDetails p : data.getProductDetailsList()) {
+                    ProductDetails.OneTimePurchaseOfferDetails offer = p.getOneTimePurchaseOfferDetails();
+                    if (offer == null) continue;
+                    products.put(p.getProductId(), p);
+                    events.add("price|" + p.getProductId() + "|" + offer.getFormattedPrice());
+                }
+            }));
+    }
+    public void buy(String id) {
+        activity.runOnUiThread(() -> {
+            ProductDetails p = products.get(id);
+            if (p == null || buying || showing) return;
+            BillingFlowParams.ProductDetailsParams.Builder item =
+                BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(p);
+            String token = p.getOneTimePurchaseOfferDetails().getOfferToken();
+            if (token != null && !token.isEmpty()) item.setOfferToken(token);
+            buying = true;
+            BillingResult result = billing.launchBillingFlow(activity, BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(Collections.singletonList(item.build())).build());
+            if (result.getResponseCode() != 0) { buying = false; status("failed"); restore(); }
+        });
+    }
+    private boolean valid(Purchase p) {
+        try {
+            Signature verifier = Signature.getInstance("SHA1withRSA");
+            verifier.initVerify(KeyFactory.getInstance("RSA").generatePublic(
+                new X509EncodedKeySpec(Base64.decode(KEY, Base64.DEFAULT))));
+            verifier.update(p.getOriginalJson().getBytes(StandardCharsets.UTF_8));
+            return verifier.verify(Base64.decode(p.getSignature(), Base64.DEFAULT));
+        } catch (GeneralSecurityException | IllegalArgumentException e) { return false; }
+    }
+    private void handle(List<Purchase> list) {
+        for (Purchase p : list) {
+            if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) { status("pending"); continue; }
+            if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED ||
+                !activity.getPackageName().equals(p.getPackageName()) ||
+                p.getProducts().size() != 1 || !valid(p)) { status("failed"); continue; }
+            String token = p.getPurchaseToken();
+            try {
+                String hash = Base64.encodeToString(MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
+                if (receipts.containsKey(hash)) continue;
+                receipts.put(hash, token);
+                events.add("purchase|" + p.getProducts().get(0) + "|" + hash + "|" + p.getQuantity());
+            } catch (NoSuchAlgorithmException e) { status("failed"); }
+        }
+    }
+    public void finish(String hash, boolean saved) {
+        activity.runOnUiThread(() -> {
+            String token = receipts.get(hash);
+            if (!saved || token == null) { receipts.remove(hash); status("failed"); return; }
+            billing.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(token).build(),
+                (result, ignored) -> activity.runOnUiThread(() -> {
+                    receipts.remove(hash);
+                    if (result.getResponseCode() != 0) status("sync");
+                }));
+        });
+    }
+}

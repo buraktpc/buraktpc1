@@ -30,6 +30,23 @@ namespace KelimeZirvesi.EditorTools
                 return (s, w, new HintInventory(w, cfg), new RewardManager(s, w, cfg));
             }
 
+            {
+                var storage = new MemoryStorage();
+                var s = new SaveStore(storage);
+                var w = new Wallet(s);
+                int coins = w.Coins, gems = w.Diamonds;
+                Check(CommerceRewards.Deliver(s,w,"video","v1",1,out bool fresh) && fresh && w.Coins == coins + 50, "completed video");
+                Check(CommerceRewards.Deliver(s,w,"video","v1",1,out fresh) && !fresh && w.Coins == coins + 50, "repeat video callback");
+                Check(!CommerceRewards.Deliver(s,w,"video","v2",2,out _), "no multiplied ad reward");
+                Check(!CommerceRewards.Deliver(s,w,"fake","p1",1,out _), "unknown sku");
+                Check(!CommerceRewards.Deliver(s,w,"kz_gems_75","",1,out _), "empty receipt");
+                Check(!CommerceRewards.Deliver(s,w,"kz_gems_25","p0",0,out _), "invalid quantity");
+                Check(CommerceRewards.Deliver(s,w,"kz_gems_75","p1",2,out fresh) && fresh && w.Diamonds == gems + 150, "verified purchase");
+                s = new SaveStore(storage);
+                w = new Wallet(s);
+                Check(CommerceRewards.Deliver(s,w,"kz_gems_75","p1",2,out fresh) && !fresh && w.Diamonds == gems + 150, "recovery before consumption");
+                Check(CommerceRewards.Deliver(s,w,"kz_gems_200","p2",1,out fresh) && fresh && w.Diamonds == gems + 350, "second receipt");
+            }
             // 1. wallet
             {
                 var (s, w, _, _) = Fresh();

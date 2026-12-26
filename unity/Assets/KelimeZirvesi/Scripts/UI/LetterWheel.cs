@@ -11,8 +11,8 @@ namespace KelimeZirvesi.UI
     public class LetterWheel : VisualElement
     {
         public static readonly Color Cream = new Color(1f, 0.97f, 0.9f);
-        public static readonly Color Ink = new Color(0.24f, 0.17f, 0.12f);
-        public static readonly Color Accent = new Color(0.95f, 0.53f, 0.16f);
+        public static readonly Color Ink = new Color(0.045f, 0.135f, 0.245f);
+        public static readonly Color Accent = new Color(1f, 0.8f, 0.28f);
         public static readonly Color Hint = new Color(1f, 0.83f, 0.25f);
 
         /// Fired with the raw word (wheel letters joined) when a drag ends or the centre is tapped.
@@ -38,7 +38,11 @@ namespace KelimeZirvesi.UI
             style.flexGrow = 1;
             pickingMode = PickingMode.Position;
 
-            disc = Abs(new VisualElement()).Image("wheel_disc");
+            disc = Abs(new VisualElement());
+            disc.style.backgroundColor = new Color(0.04f, 0.145f, 0.25f, 0.93f);
+            disc.style.borderLeftWidth = disc.style.borderRightWidth = disc.style.borderTopWidth = disc.style.borderBottomWidth = 7;
+            SetBorderColor(disc, new Color(1f, 0.77f, 0.32f));
+            disc.generateVisualContent += Compass;
             Add(disc);
 
             lineLayer = Abs(new VisualElement());
@@ -49,7 +53,7 @@ namespace KelimeZirvesi.UI
             trail.style.opacity = 0.75f;
             lineLayer.Add(trail);
 
-            centre = Abs(new VisualElement()).Image("round_blue");
+            centre = Abs(new VisualElement()).Enamel(AlpineUi.Finish.Pine, 100, true);
             centre.style.display = DisplayStyle.None;
             centreIcon = Abs(new VisualElement());
             centreIcon.style.left = Length.Percent(22); centreIcon.style.top = Length.Percent(22);
@@ -68,7 +72,8 @@ namespace KelimeZirvesi.UI
         /// Cosmetic wheel theme: tints the disc and the centre button (white = the original look).
         public void SetTheme(Color disc, Color centreTint)
         {
-            this.disc.style.unityBackgroundImageTintColor = disc;
+            this.disc.style.backgroundColor = Color.Lerp(new Color(0.04f, 0.145f, 0.25f), disc, disc == Color.white ? 0 : 0.26f);
+            SetBorderColor(this.disc, disc == Color.white ? new Color(1f, 0.77f, 0.32f) : disc);
             centre.style.unityBackgroundImageTintColor = centreTint;
         }
 
@@ -203,6 +208,40 @@ namespace KelimeZirvesi.UI
 
         // ---------------- drawing ----------------
 
+        static void Compass(MeshGenerationContext context)
+        {
+            var rect = context.visualElement.contentRect;
+            var p = context.painter2D;
+            var m = rect.center;
+            float r = rect.width * 0.5f;
+            if (r <= 0) return;
+            p.lineWidth = 4;
+            p.strokeColor = new Color(1f,.93f,.71f,.65f);
+            p.BeginPath(); p.Arc(m, r - 8, 0, 360); p.Stroke();
+            p.strokeColor = new Color(0.6f, 0.9f, 1f, 0.6f);
+            p.lineWidth = 3;
+            p.BeginPath();
+            for (int i = 0; i < 48; i++)
+            {
+                float a = i * Mathf.PI / 24;
+                var dir = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                p.MoveTo(m + dir * (r - 9));
+                p.LineTo(m + dir * (r - (i % 4 == 0 ? 30 : 18)));
+            }
+            p.Stroke();
+            // Mountain crest in the hub, covered by the submit button while spelling.
+            p.strokeColor = new Color(1f, 0.82f, 0.48f, 0.9f);
+            p.lineWidth = 7;
+            p.BeginPath();
+            p.MoveTo(m + new Vector2(-0.24f, 0.09f) * r);
+            p.LineTo(m + new Vector2(-0.055f, -0.15f) * r);
+            p.LineTo(m + new Vector2(0.13f, 0.09f) * r);
+            p.MoveTo(m + new Vector2(0.05f, -0.012f) * r);
+            p.LineTo(m + new Vector2(0.12f, -0.09f) * r);
+            p.LineTo(m + new Vector2(0.25f, 0.09f) * r);
+            p.Stroke();
+        }
+
         void Relayout()
         {
             var r = contentRect;
@@ -211,14 +250,14 @@ namespace KelimeZirvesi.UI
             mid = new Vector2(r.width / 2, r.height / 2);
             WheelInput.Metrics(d, Input.Count, out ring, out tile);
             Place(disc, mid, d);
-            float c = Mathf.Max(40, (ring - tile * 0.5f) * 1.1f);
+            float c = Mathf.Max(50, (ring - tile * 0.5f) * 1.36f);
             Place(centre, mid, c);
             for (int i = 0; i < tiles.Count; i++)
             {
                 WheelInput.SlotPosition(i, Input.Count, ring, out float x, out float y);
                 Place(tiles[i], mid + new Vector2(x, y), tile);
-                tiles[i].style.paddingBottom = tile * 0.09f;   // the token art's bottom lip
-                labels[i].style.fontSize = tile * 0.6f;
+                tiles[i].style.paddingBottom = tile * .045f;
+                labels[i].style.fontSize = tile * 0.63f;
             }
             Refresh();
         }
@@ -234,10 +273,8 @@ namespace KelimeZirvesi.UI
             for (int i = 0; i < tiles.Count; i++)
             {
                 bool sel = Input.Selected(i);
-                tiles[i].Image(sel ? "token_orange" : i == hintSlot ? "token_gold" : "token_cream");
-                labels[i].style.color = sel ? Color.white : Ink;
-                labels[i].style.unityTextOutlineWidth = sel ? 3 : 0;
-                labels[i].style.unityTextOutlineColor = new Color(0.5f, 0.2f, 0.02f);
+                tiles[i].Enamel(sel || i == hintSlot ? AlpineUi.Finish.Honey : AlpineUi.Finish.Pearl, tile, true);
+                labels[i].style.color = Ink;
             }
             centre.style.display = Input.Tapping ? DisplayStyle.Flex : DisplayStyle.None;
             RefreshLines();

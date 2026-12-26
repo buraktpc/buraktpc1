@@ -45,10 +45,22 @@ namespace KelimeZirvesi.World
 
         public bool Busy => state == State.Travel;
 
+        SummitScout scout;
+
         void Awake()
         {
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (dizzy != null) dizzy.SetActive(false);
+            if (turn != null && Resources.Load<Shader>("Alpine/SummitScout") != null)
+            {
+                // Retain the authored rig for clip timing and the dizzy effect.
+                foreach (var r in turn.GetComponentsInChildren<Renderer>(true))
+                    if (dizzy == null || !r.transform.IsChildOf(dizzy.transform)) r.enabled = false;
+                if (animator != null) animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                var guide = new GameObject("Summit Scout");
+                guide.transform.SetParent(turn, false);
+                scout = guide.AddComponent<SummitScout>();
+            }
         }
 
         /// Cosmetics: recolours the outfit cloth (body, arms, legs), the scarf and the backpack.
@@ -56,6 +68,7 @@ namespace KelimeZirvesi.World
         /// the colour really changes; belts, boots, bracers and the skin keep their own colours.
         public void ApplyLook(Color outfit, Color scarf, Color pack, Color packTrim)
         {
+            if (scout != null) { scout.Dress(outfit, scarf, pack, packTrim); return; }
             if (grayCloth == null) grayCloth = Resources.Load<Texture2D>("Tiles/ranger_gray");
             var mpb = new MaterialPropertyBlock();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
@@ -100,6 +113,13 @@ namespace KelimeZirvesi.World
         /// Follow a route of walk/step/climb legs, then cheer and call `done`.
         public void Travel(List<PathPoint> route, Action done = null)
         {
+            if (state == State.Travel)
+            {
+                // Do not drop the previous path or strand the stage coroutine.
+                path.AddRange(route);
+                pathDone += done;
+                return;
+            }
             path.Clear();
             path.AddRange(route);
             pathDone = done;
@@ -156,8 +176,9 @@ namespace KelimeZirvesi.World
                     if (info.IsName(oneShot) && info.normalizedTime >= 1f && state == State.React) SetIdle();
                 }
             }
-            yaw = Mathf.LerpAngle(yaw, targetYaw, Mathf.Min(1, dt * 9));
+            yaw = Mathf.LerpAngle(yaw, targetYaw, Mathf.Min(1, dt * 14));
             if (turn != null) turn.localRotation = Quaternion.Euler(0, yaw, 0);
+            if (scout != null) scout.Pose(dt, playing, transform.localPosition.y, transform.localPosition.x);
             if (dizzy != null && dizzy.activeSelf) dizzy.transform.localRotation = Quaternion.Euler(0, clock * 230f, 0);
         }
 
@@ -176,14 +197,16 @@ namespace KelimeZirvesi.World
             if (leg != pt.mode)
             {
                 leg = pt.mode;
-                if (pt.mode == Leg.Climb) Play(Climb, 0.15f, 1.3f);
-                else Play(Walk, 0.2f, pt.mode == Leg.Step ? 0.9f : 1.15f);
+                if (pt.mode == Leg.Climb) Play(Climb, 0.1f, 1.85f);
+                else Play(Walk, 0.12f, pt.mode == Leg.Step ? 1.28f : 1.65f);
             }
             var pos = transform.localPosition;
             var d = pt.pos - pos;
             float dist = d.magnitude;
             float speed = pt.mode == Leg.Climb ? climbSpeed : pt.mode == Leg.Step ? stepSpeed : walkSpeed;
-            float stepLen = speed * dt;
+            // Keep the taller ledges quick to cross and catch up after consecutive solves.
+            float pace = pt.mode == Leg.Climb ? 1.88f : 1.55f;
+            float stepLen = speed * dt * pace * (path.Count > 8 ? 1.35f : 1f);
             if (pt.mode == Leg.Climb || pt.mode == Leg.Step) targetYaw = FaceLadder;
             else if (Mathf.Abs(d.x) > 0.05f) targetYaw = d.x > 0 ? 90f : -90f;
             if (dist <= stepLen)

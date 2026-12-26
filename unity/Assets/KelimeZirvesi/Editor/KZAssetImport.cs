@@ -92,6 +92,16 @@ namespace KelimeZirvesi.EditorTools
                 ti.maxTextureSize = 512;
                 return;
             }
+            if (Under("Resources/Alpine"))
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = name == "Beam";
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.mipmapEnabled = name == "Beam";
+                ti.maxTextureSize = 2048;
+                return;
+            }
             if (Under("Resources/Tiles"))   // letter tile faces on the 3D tower: mipmapped, clamped
             {
                 ti.alphaIsTransparency = true;
