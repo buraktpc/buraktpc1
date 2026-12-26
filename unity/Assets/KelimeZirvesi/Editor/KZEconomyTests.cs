@@ -503,6 +503,8 @@ namespace KelimeZirvesi.EditorTools
                 CommerceRewards.Deliver(ps, pw, "video", "ad1", 1, out _);
                 int had = five.diamonds, coinsHad = five.coins;
                 Check(CloudSync.CarryPurchases(ps.Data, five) == 75 && five.diamonds == had + 75 && five.coins == coinsHad, "cloud: paid diamonds are carried");
+                ps.Data.quizSolved = 7; five.quizSolved = 3; CloudSync.CarryPurchases(ps.Data, five);
+                Check(five.quizSolved == 7, "cloud: the further question level is kept");
                 Check(CloudSync.CarryPurchases(ps.Data, five) == 0 && five.diamonds == had + 75, "cloud: carried only once");
                 Check(CommerceRewards.Deliver(new SaveStore(new MemoryStorage()) { Data = five }, new Wallet(new SaveStore(new MemoryStorage()) { Data = five }), "kz_gems_75", "paid1", 1, out bool again) && !again, "cloud: a carried receipt is not paid twice");
             }

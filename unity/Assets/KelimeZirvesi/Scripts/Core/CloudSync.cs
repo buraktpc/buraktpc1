@@ -51,6 +51,7 @@ namespace KelimeZirvesi.Core
         public static int CarryPurchases(SaveData from, SaveData to)
         {
             int carried = 0;
+            to.quizSolved = Math.Max(to.quizSolved, from.quizSolved);   // question mode progress survives too
             foreach (var e in from.ledger.Where(e => e.key != null && e.amount > 0 && e.key.StartsWith(PurchaseKey, StringComparison.Ordinal)).ToList())
             {
                 if (!to.grants.Add(e.key)) continue;
