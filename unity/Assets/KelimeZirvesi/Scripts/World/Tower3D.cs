@@ -75,6 +75,14 @@ namespace KelimeZirvesi.World
             return obj.transform;
         }
 
+        public void ChooseLandscape(string id)
+        {
+            if (valley == null) return;
+            var name = id == "cos_aurora" ? "Aurora" : id == "cos_cappadocia" ? "Kapadokya" : "Valley";
+            var tex = Resources.Load<Texture2D>("Alpine/" + name);
+            if (tex != null) valley.mainTexture = veil.mainTexture = skyVeil.mainTexture = tex;
+        }
+
         public void FrameValley(Camera cam, float height, float top, float bottom)
         {
             if (backdrop == null) return;

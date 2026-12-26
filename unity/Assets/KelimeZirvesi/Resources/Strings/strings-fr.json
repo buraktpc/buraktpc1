@@ -215,5 +215,191 @@
    "Grimpeur fidèle",
    "Connecte-toi 7 jours de suite"
   ]
+ },
+ "eco": {
+  "collect": "Recevoir",
+  "bonusNoCoins": "Mot bonus !",
+  "replayNote": "Les niveaux rejoués rapportent moins.",
+  "noFreeHints": "Termine des niveaux pour gagner des indices.",
+  "hintsTitle": "Indices",
+  "notEnoughGems": "Pas assez de diamants",
+  "noCompass": "Lettre déjà indiquée",
+  "line": {
+   "level": "Récompense du niveau",
+   "replay": "Rejouer",
+   "noHint": "Sans indice",
+   "threeStars": "Trois étoiles",
+   "milestone": "Étape",
+   "freeHint": "Indice gratuit",
+   "chest": "Coffre",
+   "puzzle": "Défi du jour",
+   "endless": "Mode infini"
+  },
+  "item": {
+   "hint_bulb": "Ampoule",
+   "hint_magnifier": "Loupe",
+   "hint_hammer": "Marteau",
+   "hint_compass": "Boussole",
+   "hint_shuffle": "Mélange",
+   "chest_bronze": "Coffre de bronze",
+   "chest_silver": "Coffre d’argent",
+   "chest_gold": "Coffre d’or",
+   "coins": "Or",
+   "diamonds": "Diamants"
+  },
+  "hint": {
+   "bulb": "Ampoule",
+   "bulbDesc": "Révèle une lettre du prochain mot.",
+   "magnifier": "Loupe",
+   "magnifierDesc": "Révèle une lettre sur trois rangées.",
+   "hammer": "Marteau",
+   "hammerDesc": "Résout la prochaine rangée.",
+   "compass": "Boussole",
+   "compassDesc": "Indique la prochaine lettre sur la roue."
+  },
+  "shop": {
+   "title": "Boutique",
+   "coins": "Packs d’or",
+   "hints": "Indices",
+   "real": "Diamants",
+   "realNote": "Prix de Google Play",
+   "freeGems": "Gagne des diamants en jouant, 3 tous les 5 niveaux et 10 tous les 25 niveaux.",
+   "owned": "En stock : {n}",
+   "bought": "Achat effectué !",
+   "close": "Fermer",
+   "daily": "Cadeau du jour",
+   "dailyReady": "Cadeau disponible !",
+   "dailyDone": "Prochain cadeau demain",
+   "open": "Ouvrir"
+  },
+  "login": {
+   "title": "Cadeau du jour",
+   "day": "Jour {n}",
+   "claim": "Recevoir",
+   "claimed": "Cadeau reçu. À demain !",
+   "clockBack": "Vérifie la date de ton appareil.",
+   "note": "Une case par jour. La série recommence au bout de 7 jours.",
+   "chestSoon": "Coffre ajouté au sac.",
+   "chestHere": "Ouvre ton coffre dans Mon sac."
+  },
+  "quest": {
+   "title": "Missions",
+   "daily": "Du jour",
+   "weekly": "Semaine",
+   "claim": "Recevoir",
+   "done": "Reçu",
+   "dailyReset": "Nouvelles missions chaque jour.",
+   "weeklyReset": "Renouvellement chaque lundi.",
+   "allDaily": "Les trois missions du jour",
+   "kind": {
+    "words": "Trouve {n} mots",
+    "levels": "Termine {n} niveaux",
+    "stars3": "Trois étoiles dans {n} niveaux",
+    "bonus": "Trouve {n} mots bonus",
+    "nohint": "Termine {n} niveaux sans indice",
+    "hints": "Utilise {n} indice(s)"
+   }
+  },
+  "chest": {
+   "title": "Mes coffres",
+   "open": "Ouvrir",
+   "odds": "Chances",
+   "oddsTitle": "Contenu du coffre",
+   "guaranteed": "Garanti",
+   "rolls": "{n} tirages supplémentaires",
+   "none": "Gagne des coffres aux étapes et au 7e jour.",
+   "tap": "Ouverture du coffre…",
+   "opened": "Coffre ouvert !",
+   "owned": "En stock : {n}"
+  },
+  "cos": {
+   "title": "Apparence",
+   "sub": "Tenues, sacs et roues",
+   "worn": "Porté",
+   "wear": "Choisir",
+   "note": "Les accessoires ne changent pas la difficulté.",
+   "cat": {
+    "outfit": "Tenue",
+    "backpack": "Sac",
+    "wheel": "Roue"
+   },
+   "item": {
+    "cos_outfit_ranger": "Guide",
+    "cos_outfit_forest": "Forêt",
+    "cos_outfit_ocean": "Océan",
+    "cos_outfit_royal": "Royal",
+    "cos_outfit_ember": "Braise",
+    "cos_pack_classic": "Classique",
+    "cos_pack_alpine": "Alpin",
+    "cos_pack_moss": "Mousse",
+    "cos_pack_golden": "Doré",
+    "cos_wheel_classic": "Classique",
+    "cos_wheel_ice": "Glace",
+    "cos_wheel_emerald": "Émeraude",
+    "cos_wheel_ruby": "Rubis",
+    "cos_wheel_night": "Nuit"
+   }
+  },
+  "profile": {
+   "title": "Profil",
+   "levels": "Niveaux finis",
+   "words": "Mots trouvés",
+   "stars3": "Trois étoiles",
+   "bonus": "Mots bonus",
+   "nohint": "Sans indice",
+   "streak": "Série record",
+   "coinsEarned": "Or gagné",
+   "time": "Temps de jeu",
+   "hours": "{h} h {m} min",
+   "minutes": "{n} min"
+  },
+  "ach": {
+   "title": "Succès",
+   "stat": {
+    "levels": "Termine {n} niveaux",
+    "words": "Trouve {n} mots",
+    "stars3": "Trois étoiles dans {n} niveaux",
+    "bonus": "Trouve {n} mots bonus",
+    "nohint": "Termine {n} niveaux sans indice",
+    "hints": "Utilise {n} indices",
+    "streak": "Joue {n} jours de suite",
+    "chests": "Ouvre {n} coffres",
+    "looks": "Achète {n} accessoires"
+   }
+  },
+  "mode": {
+   "title": "Modes de jeu",
+   "adventure": "Aventure",
+   "puzzle": "Défi du jour",
+   "endless": "Mode infini",
+   "play": "Jouer",
+   "start": "Débuter",
+   "puzzleReward": "Même défi pour tous. Gain : {c} pièces et {d} diamants",
+   "puzzleDone": "Défi réussi. Série de {n} jours",
+   "puzzleShort": "Défi",
+   "endlessShort": "Infini · {n}",
+   "endlessSub": "Joue tant qu’il reste des vies. {c} pièces par niveau, 1 diamant tous les {n} niveaux. Record : {best}",
+   "note": "Ces modes comptent pour les missions et les succès sans modifier ta progression en aventure.",
+   "puzzleSolved": "Défi réussi !",
+   "puzzleAlready": "Cadeau déjà reçu aujourd’hui.",
+   "streak": "Série de {n} jours",
+   "endlessCleared": "Niveau {n} terminé !",
+   "best": "Record : {n} niveaux",
+   "next": "Suite",
+   "stop": "Finir",
+   "endlessOver": "Fin de la série",
+   "endlessResult": "Tu as fini {n} niveaux. Record : {best}.",
+   "restart": "Rejouer",
+   "backAdventure": "Retour à l’aventure"
+  },
+  "event": {
+   "leftH": "Encore {h} h",
+   "leftM": "Encore {n} min",
+   "kind": {
+    "coins2x": "Or du niveau ×{n}",
+    "bonus2x": "Or bonus ×{n}",
+    "quests2x": "Missions ×{n}"
+   }
+  }
  }
 }

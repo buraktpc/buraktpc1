@@ -66,6 +66,11 @@ namespace KelimeZirvesi.World
         /// Cosmetics: recolours the outfit cloth (body, arms, legs), the scarf and the backpack.
         /// White means the original look. The cloth is painted on a grey copy of the outfit texture so
         /// the colour really changes; belts, boots, bracers and the skin keep their own colours.
+        public void ChooseHero(string id)
+        {
+            if (scout != null) scout.Hero = id;
+        }
+
         public void ApplyLook(Color outfit, Color scarf, Color pack, Color packTrim)
         {
             if (scout != null) { scout.Dress(outfit, scarf, pack, packTrim); return; }

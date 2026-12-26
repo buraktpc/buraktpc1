@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace KelimeZirvesi.Core
 {
-    public enum Category { outfit, backpack, gear, skin, wheel }
+    public enum Category { outfit, backpack, gear, skin, wheel, hero, landscape }
 
     public class Item
     {

@@ -73,7 +73,6 @@ namespace KelimeZirvesi.EditorTools
                 .Select(n => KZSetup.Load<AudioClip>("Audio/Sfx/" + n + ".ogg")).Where(c => c != null).ToArray();
             screen.fallClip = KZSetup.Load<AudioClip>("Audio/Sfx/fall_quick.ogg");
             screen.failClip = KZSetup.Load<AudioClip>("Audio/Sfx/vibraphone_defeated.ogg");
-            screen.cheerClip = KZSetup.Load<AudioClip>("Audio/Sfx/applause.ogg");
             screen.ambientClip = KZSetup.Load<AudioClip>("Audio/Sfx/ambient_wind.ogg");
 
             Directory.CreateDirectory(Path.GetDirectoryName(GameScene));

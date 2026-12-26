@@ -94,6 +94,13 @@ namespace KelimeZirvesi.Game
         {
             Config = EconomyConfig.FromJson(Resources.Load<TextAsset>("Economy/economy")?.text);
             Store = new SaveStore(new FileSaveStorage(Application.persistentDataPath));
+#if !UNITY_EDITOR
+            if ((!File.Exists(Path.Combine(Application.persistentDataPath,"save.kz")) &&
+                !File.Exists(Path.Combine(Application.persistentDataPath,"save.bak.kz"))))
+                Store.Update(d => d.lang = Application.systemLanguage switch {
+                    SystemLanguage.Turkish => Lang.tr, SystemLanguage.French => Lang.fr, _ => Lang.en
+                });
+#endif
             Wallet = new Wallet(Store);
             Hints = new HintInventory(Wallet, Config);
             Shop = new Shop(Wallet, Config);

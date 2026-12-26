@@ -153,6 +153,12 @@ namespace KelimeZirvesi.Core
         /// The cosmetics sold in the shop. The first free one of each category is the default.
         public List<CosmeticDef> cosmetics = new List<CosmeticDef>
         {
+            new CosmeticDef { id = "cos_guide", cat = Category.hero, coins = 0, diamonds = 0 },
+            new CosmeticDef { id = "cos_fox", cat = Category.hero, coins = 850, diamonds = 0 },
+            new CosmeticDef { id = "cos_panda", cat = Category.hero, coins = 0, diamonds = 25 },
+            new CosmeticDef { id = "cos_valley", cat = Category.landscape, coins = 0, diamonds = 0 },
+            new CosmeticDef { id = "cos_aurora", cat = Category.landscape, coins = 0, diamonds = 20 },
+            new CosmeticDef { id = "cos_cappadocia", cat = Category.landscape, coins = 700, diamonds = 0 },
             new CosmeticDef { id = "cos_outfit_ranger", cat = Category.outfit, color = "#ffffff", color2 = "#d11f21" },
             new CosmeticDef { id = "cos_outfit_forest", cat = Category.outfit, coins = 600, color = "#9fe08a", color2 = "#f2c230" },
             new CosmeticDef { id = "cos_outfit_ocean", cat = Category.outfit, coins = 900, color = "#8cc4ff", color2 = "#f2f6ff" },
@@ -648,7 +654,7 @@ namespace KelimeZirvesi.Core
             store.Update(x =>
             {
                 if (newDay) { x.questDay = day; x.dayQuests = Pick(config.dailyQuests, "d" + day); }
-                if (newWeek) { x.questWeek = week; x.weekQuests = Pick(config.weeklyQuests, "w" + week); }
+                if (newWeek) { x.summitWords = 0; x.questWeek = week; x.weekQuests = Pick(config.weeklyQuests, "w" + week); }
             });
             Changed?.Invoke();
         }
@@ -660,10 +666,31 @@ namespace KelimeZirvesi.Core
             bool any = false;
             store.Update(x =>
             {
+                if (kind == "words" && x.summitWords < 60)
+                {
+                    x.summitWords = Math.Min(60, x.summitWords + Math.Min(60, amount));
+                    any = true;
+                }
                 foreach (var q in x.dayQuests.Concat(x.weekQuests))
                     if (q.kind == kind && !q.claimed && q.progress < q.target) { q.progress = Math.Min(q.target, q.progress + amount); any = true; }
             });
             if (any) Changed?.Invoke();
+        }
+
+        public static readonly (int target,string item,int amount)[] Summit =
+        {
+            (10,"coins",40), (30,"coins",90), (60,"diamonds",5)
+        };
+        public int SummitWords { get { Roll(); return store.Data.summitWords; } }
+        public bool SummitPaid(int target) => wallet.Granted($"summit:{Week}:{target}");
+        public int SummitReady => Summit.Count(t => SummitWords >= t.target && !SummitPaid(t.target));
+        public bool ClaimSummit(int index)
+        {
+            if (index < 0 || index >= Summit.Length) return false;
+            var t = Summit[index];
+            if (SummitWords < t.target || !wallet.Grant($"summit:{Week}:{t.target}", "summit", (t.item,t.amount))) return false;
+            Changed?.Invoke();
+            return true;
         }
 
         public static bool Done(QuestState q) => q.progress >= q.target;

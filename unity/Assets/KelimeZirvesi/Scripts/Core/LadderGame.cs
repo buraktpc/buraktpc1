@@ -28,6 +28,7 @@ namespace KelimeZirvesi.Core
         public readonly bool[] Found;
         public readonly HashSet<int>[] Revealed;
         public readonly HashSet<string> BonusFound = new HashSet<string>();
+        public bool Relaxed;
         public int Climbed = -1, Hearts, Mistakes, HintsUsed, FreeHints;
         readonly HashSet<string> bonus;
 
@@ -60,7 +61,7 @@ namespace KelimeZirvesi.Core
                 return new SubmitResult { kind = SubmitKind.Bonus, word = word };
             }
             Mistakes++;
-            Hearts = Math.Max(0, Hearts - 1);
+            if (!Relaxed) Hearts = Math.Max(0, Hearts - 1);
             return new SubmitResult { kind = SubmitKind.Wrong, heartsLeft = Hearts, failed = Failed };
         }
 

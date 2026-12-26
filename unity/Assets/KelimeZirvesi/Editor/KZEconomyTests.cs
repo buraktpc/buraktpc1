@@ -61,6 +61,46 @@ namespace KelimeZirvesi.EditorTools
                 Check(CommerceRewards.Deliver(s,w,"kz_gems_75","p1",2,out fresh) && !fresh && w.Diamonds == gems + 150, "recovery before consumption");
                 Check(CommerceRewards.Deliver(s,w,"kz_gems_200","p2",1,out fresh) && fresh && w.Diamonds == gems + 350, "second receipt");
             }
+            {
+                var (s, w, _, r) = Fresh();
+                var q = new QuestManager(s,w,cfg,r);
+                var now = new DateTimeOffset(2026,12,24,12,0,0,TimeSpan.Zero);
+                q.Now = () => now;
+                int coins = w.Coins, gems = w.Diamonds;
+                Check(!q.ClaimSummit(0), "locked stop");
+                q.Report("words",10);
+                Check(q.SummitReady == 1 && q.ClaimSummit(0) && w.Coins == coins+40 && !q.ClaimSummit(0),"first stop once");
+                q.Report("words",50);
+                Check(q.SummitReady == 2 && q.ClaimSummit(1) && q.ClaimSummit(2) && w.Coins==coins+130 && w.Diamonds==gems+5,"summit rewards");
+                s.Update(d => { d.relaxed=true; d.lang=Lang.fr; d.settings.sfx=false; d.settings.music=false; });
+                var saved=SaveData.FromJson(s.Data.ToJson());
+                Check(saved.summitWords==60 && saved.relaxed && saved.lang==Lang.fr && !saved.settings.sfx && !saved.settings.music,"preferences round trip");
+                now=now.AddDays(7);
+                Check(q.SummitWords==0 && q.SummitReady==0,"reset weekly");
+                var level=new LevelData { hearts=3, letters=new[]{"b","e","l"}, words=new[]{"bel"} };
+                var round=new LadderGame(level,Lang.tr) {Relaxed=true};
+                round.Submit("elb");
+                Check(round.Hearts==3 && round.Stars()==2,"relaxed mistakes still count");
+                round.Relaxed=false;
+                round.Submit("elb");
+                Check(round.Hearts==2,"resume classic");
+                foreach (var lang in new[]{Lang.tr,Lang.en,Lang.fr})
+                {
+                    var set=Levels.Parse(Resources.Load<TextAsset>("Levels/levels-"+lang).text);
+                    var boards=new HashSet<string>();
+                    foreach(int id in Enumerable.Range(61,64).Concat(new[]{500,1000,10000,1000000}))
+                    {
+                        var x=Levels.Expedition(set,lang,id);
+                        var y=Levels.Expedition(set,lang,id);
+                        boards.Add(string.Join(",",x.words));
+                        Check(x.id==id && x.words.Length>=4 && Levels.Validate(x).Count==0 &&
+                            x.words.SequenceEqual(y.words) && x.letters.SequenceEqual(y.letters), $"expedition {lang} {id}");
+                    }
+                    Check(boards.Count>=48,"variety "+lang);
+                    Check(set.Count==60 && set.All(l=>Levels.Validate(l).Count==0), "solvable "+lang);
+                }
+            }
+
             // 1. wallet
             {
                 var (s, w, _, _) = Fresh();
@@ -283,6 +323,11 @@ namespace KelimeZirvesi.EditorTools
                 foreach (var cat in CosmeticShop.Categories)
                     Check(cs.Default(cat) != null && cs.Worn(cat) == cs.Default(cat) && cs.Owns(cs.Default(cat).id), "free default worn for " + cat);
                 s.Update(d => { d.coins = 0; d.diamonds = 0; });   // start from an empty purse
+                Check(cs.Worn(Category.hero)?.id=="cos_guide" && cs.Worn(Category.landscape)?.id=="cos_valley","free expedition set");
+                Check(!cs.Buy("cos_fox",Currency.coins) && !cs.Equip("cos_panda"),"locked heroes");
+                w.Grant(null,"test",("coins",850),("diamonds",20));
+                Check(cs.Buy("cos_fox",Currency.coins) && cs.Buy("cos_aurora",Currency.diamonds),"buy expedition set");
+                Check(!cs.Buy("cos_fox",Currency.coins) && w.Coins==0 && w.Diamonds==0,"exact expedition cost");
                 var forest = cfg.cosmetics.First(c => c.id == "cos_outfit_forest");
                 Check(!cs.Buy(forest.id, Currency.coins) && !cs.Owns(forest.id), "cannot buy without enough gold");
                 w.Grant(null, "test", ("coins", forest.coins + 100));
@@ -295,6 +340,7 @@ namespace KelimeZirvesi.EditorTools
                 Check(cs.Buy("cos_wheel_night", Currency.diamonds) && w.Diamonds == 15 && cs.Worn(Category.wheel).id == "cos_wheel_night", "wheel theme bought with diamonds");
                 var copy = new SaveStore(new MemoryStorage()); copy.ImportCode(s.ExportCode());
                 var cs2 = new CosmeticShop(copy, new Wallet(copy), cfg);
+                Check(cs2.Worn(Category.hero)?.id=="cos_fox" && cs2.Worn(Category.landscape)?.id=="cos_aurora","expedition set survives save");
                 Check(cs2.Owns(forest.id) && cs2.Worn(Category.wheel).id == "cos_wheel_night" && cs2.Worn(Category.outfit).id == "cos_outfit_ranger", "cosmetics survive save/load");
                 s.Update(d => d.equipped[Category.backpack] = "pack_golden");   // an old web id
                 Check(cs.Worn(Category.backpack).id == "cos_pack_classic", "unknown worn id falls back to the default");

@@ -98,7 +98,7 @@ public final class Commerce {
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .enableAutoServiceReconnection()
             .setListener((result, purchases) -> activity.runOnUiThread(() -> {
-                buying = false;
+                buying = false; events.add("checkoutDone");
                 if (result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) status("cancel");
                 else if (result.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) restore();
                 else if (result.getResponseCode() == 0 && purchases != null) handle(purchases);
@@ -142,7 +142,7 @@ public final class Commerce {
     public void buy(String id) {
         activity.runOnUiThread(() -> {
             ProductDetails p = products.get(id);
-            if (p == null || buying || showing) return;
+            if (p == null || buying || showing) { events.add("checkoutDone"); status("failed"); return; }
             BillingFlowParams.ProductDetailsParams.Builder item =
                 BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(p);
             String token = p.getOneTimePurchaseOfferDetails().getOfferToken();
@@ -150,7 +150,7 @@ public final class Commerce {
             buying = true;
             BillingResult result = billing.launchBillingFlow(activity, BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(Collections.singletonList(item.build())).build());
-            if (result.getResponseCode() != 0) { buying = false; status("failed"); restore(); }
+            if (result.getResponseCode() != 0) { buying = false; events.add("checkoutDone"); status("failed"); restore(); }
         });
     }
     private boolean valid(Purchase p) {
@@ -167,7 +167,7 @@ public final class Commerce {
             if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) { status("pending"); continue; }
             if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED ||
                 !activity.getPackageName().equals(p.getPackageName()) ||
-                p.getProducts().size() != 1 || !valid(p)) { status("failed"); continue; }
+                p.getProducts().size() != 1 || !p.getProducts().get(0).matches("kz_gems_(25|75|200)") || !valid(p)) { status("failed"); continue; }
             String token = p.getPurchaseToken();
             try {
                 String hash = Base64.encodeToString(MessageDigest.getInstance("SHA-256")

@@ -309,6 +309,12 @@
     }
   },
   "cosmetics": [
+    {"id": "cos_guide", "cat": "hero", "coins": 0, "diamonds": 0},
+    {"id": "cos_fox", "cat": "hero", "coins": 850, "diamonds": 0},
+    {"id": "cos_panda", "cat": "hero", "coins": 0, "diamonds": 25},
+    {"id": "cos_valley", "cat": "landscape", "coins": 0, "diamonds": 0},
+    {"id": "cos_aurora", "cat": "landscape", "coins": 0, "diamonds": 20},
+    {"id": "cos_cappadocia", "cat": "landscape", "coins": 700, "diamonds": 0},
     {
       "id": "cos_outfit_ranger",
       "cat": "outfit",

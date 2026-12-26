@@ -215,8 +215,21 @@ namespace KelimeZirvesi.UI
             var m = rect.center;
             float r = rect.width * 0.5f;
             if (r <= 0) return;
+            // A recessed blue dial with a brass compass rose under the letter tiles.
+            for (int band = 0; band < 10; band++)
+            {
+                p.fillColor = new Color(.16f,.62f,.88f,.052f);
+                p.BeginPath(); p.Arc(m,r*(.92f-.064f*band),0,360); p.Fill();
+            }
+            p.fillColor = new Color(.008f,.07f,.18f,.65f);
+            p.BeginPath(); p.Arc(m,r*.305f,0,360); p.Fill();
+            p.strokeColor = new Color(.54f,.9f,1f,.68f);
+            p.lineWidth = 3;
+            p.BeginPath(); p.Arc(m,r*.30f,0,360); p.Stroke();
+            p.fillColor = new Color(1f,.84f,.39f,1);
+            p.BeginPath(); p.Arc(m + new Vector2(.094f,-.142f)*r,r*.033f,0,360); p.Fill();
             p.lineWidth = 4;
-            p.strokeColor = new Color(1f,.93f,.71f,.65f);
+            p.strokeColor = new Color(1f,.93f,.71f,.85f);
             p.BeginPath(); p.Arc(m, r - 8, 0, 360); p.Stroke();
             p.strokeColor = new Color(0.6f, 0.9f, 1f, 0.6f);
             p.lineWidth = 3;

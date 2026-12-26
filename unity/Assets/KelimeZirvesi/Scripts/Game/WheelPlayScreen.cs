@@ -41,7 +41,8 @@ namespace KelimeZirvesi.Game
         public AudioClip[] letterClips;
         public AudioClip correctClip, bonusClip, wrongClip, alreadyClip, completeClip, shuffleClip;
         public AudioClip[] climbClips;
-        public AudioClip fallClip, failClip, cheerClip;
+        public AudioClip fallClip, failClip;
+        AudioClip summitClip;
         [Tooltip("Looping background ambience.")]
         public AudioClip ambientClip;
 
@@ -52,10 +53,11 @@ namespace KelimeZirvesi.Game
         static readonly Color GoldDark = new Color(0.5f, 0.3f, 0.02f);
 
         PortraitRoot ui;
-        AudioSource audioSource, victory;
+        AudioSource audioSource, victory, music, ambience;
         float victoryStart;
         bool celebrating;
-        VisualElement routeBar;
+        VisualElement routeBar, journey, hintDismiss;
+        Label nextStep;
         Label routeCount;
         EconomyService eco;
         LadderGame game;
@@ -90,7 +92,14 @@ namespace KelimeZirvesi.Game
             victory = gameObject.AddComponent<AudioSource>();
             victory.playOnAwake = false;
             victory.loop = false;
+            summitClip = Resources.Load<AudioClip>("Alpine/SummitChime");
             eco = EconomyService.Instance;
+            language = eco.Store.Data.lang;
+            Strings.Ui = language;
+            music = gameObject.AddComponent<AudioSource>();
+            music.clip = Resources.Load<AudioClip>("Alpine/ValleyLoop");
+            music.loop = true; music.volume = .21f;
+            if (music.clip != null && eco.Store.Data.settings.music) music.Play();
             eco.Wallet.Changed += OnWalletChanged;
             eco.Quests.Changed += RefreshQuestBadge;
             eco.Cosmetics.Changed += OnCosmeticChanged;
@@ -100,8 +109,8 @@ namespace KelimeZirvesi.Game
                 stage.ClimbStep += () => { if (climbClips != null && climbClips.Length > 0) Play(climbClips[rng.Next(climbClips.Length)], 0.45f); };
                 if (ambientClip != null)
                 {
-                    var amb = gameObject.AddComponent<AudioSource>();
-                    amb.clip = ambientClip; amb.loop = true; amb.volume = 0.35f; amb.Play();
+                    var amb = ambience = gameObject.AddComponent<AudioSource>();
+                    amb.clip = ambientClip; amb.loop = true; amb.volume = .14f; amb.mute = !eco.Store.Data.settings.sfx; amb.Play();
                 }
             }
             InitCommerce();
@@ -138,11 +147,11 @@ namespace KelimeZirvesi.Game
             if (celebrating)
             {
                 float elapsed = Time.unscaledTime - victoryStart;
-                if (elapsed >= 3f) StopVictory();
-                else victory.volume = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.1f, 3f, elapsed));
+                if (elapsed >= 1.45f) StopVictory();
+                else victory.volume = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.02f, 1.45f, elapsed));
             }
             if (Time.unscaledTime >= eventCheckAt) RefreshEvent();
-            if (toast != null && toastUntil > 0 && Time.time > toastUntil) { toast.style.opacity = 0; toastUntil = 0; if (previewBox.style.display == DisplayStyle.None) routeBar.parent.parent.style.display = DisplayStyle.Flex; }
+            if (toast != null && toastUntil > 0 && Time.time > toastUntil) { toast.style.opacity = 0; toastUntil = 0; if (previewBox.style.display == DisplayStyle.None) journey.style.display = DisplayStyle.Flex; }
         }
 
         // ---------------- layout ----------------
@@ -176,21 +185,30 @@ namespace KelimeZirvesi.Game
             titleBox.AddManipulator(new Clickable(() => { Ui.Press(titleBox); ShowModes(); }));
 
             // A compact event banner above the wheel, outside the word tower.
-            eventBanner = PanelChip(54);
+            eventBanner = new VisualElement().Enamel(AlpineUi.Finish.Summit, 58);
             eventBanner.style.marginBottom = 4;
             eventBanner.style.alignSelf = Align.Center;
-            eventBanner.style.height = 54;
+            eventBanner.style.height = 58;
             eventBanner.style.paddingLeft = eventBanner.style.paddingRight = 30;
             eventBanner.style.paddingBottom = 1;
             eventBanner.style.justifyContent = Justify.Center;
-            eventText = Ui.Text("", 30, Color.white, 2);
+            eventText = Ui.Text("", 38, new Color(1f,.94f,.68f), 1);
             eventBanner.Add(eventText);
             eventBanner.pickingMode = PickingMode.Ignore;
             eventBanner.style.display = DisplayStyle.None;
             var gap = new VisualElement(); gap.style.flexGrow = 1; hud.Add(gap);
+            var settings = new VisualElement().Enamel(AlpineUi.Finish.Midnight,92,true);
+            settings.name = "settings";
+            settings.style.width = settings.style.height = 92;
+            settings.style.flexShrink = 0;
+            settings.style.marginRight = 22;
+            settings.generateVisualContent += DrawGear;
+            settings.AddManipulator(new Clickable(ShowSettings));
+            hud.Add(settings);
             coinPill = Counter("coin", out coinLabel, 238);
             gemPill = Counter("gem", out gemLabel, 186);
             var heartPill = Counter("heart", out hearts, 139);
+            heartPill.AddManipulator(new Clickable(ShowHeartModes));
             gemPill.style.marginLeft = heartPill.style.marginLeft = 26;
             hud.Add(coinPill); hud.Add(gemPill); hud.Add(heartPill);
             // tapping the gold or diamond counter opens the shop
@@ -239,7 +257,7 @@ namespace KelimeZirvesi.Game
             routeBar.style.flexDirection = FlexDirection.Row;
             routeBar.style.alignItems = Align.Center;
             routeBar.style.paddingLeft = routeBar.style.paddingRight = 18;
-            var journey = new VisualElement();
+            journey = new VisualElement();
             journey.style.alignItems = Align.Center;
             journey.Add(eventBanner);
             var trail = new VisualElement().Enamel(AlpineUi.Finish.Midnight, 60);
@@ -249,12 +267,20 @@ namespace KelimeZirvesi.Game
             trail.style.paddingLeft = trail.style.paddingRight = 16;
             trail.Add(Ui.Icon("star_on", 40));
             routeCount = Ui.Text("", 32, Color.white, 1);
+            nextStep = Ui.Text("", 34, new Color(.43f,1f,.98f), 1);
+            nextStep.style.marginLeft = nextStep.style.marginRight = 16;
+            trail.Add(nextStep);
             trail.Add(routeBar);
             trail.Add(routeCount);
             journey.Add(trail);
             top.Add(journey);
             top.Add(previewBox);
-            toast = Ui.Text("", 68, Color.white, 6);
+            toast = Ui.Text("", 44, Color.white, 2);
+            toast.style.width = 606;
+            toast.style.height = 104;
+            toast.style.paddingLeft = toast.style.paddingRight = 14;
+            toast.style.paddingBottom = 5;
+            toast.style.whiteSpace = WhiteSpace.Normal;
             toast.style.position = Position.Absolute;
             toast.style.opacity = 0;
             top.Add(toast);
@@ -280,7 +306,22 @@ namespace KelimeZirvesi.Game
             row.Add(HintButton());
             c.Add(row);
             hintTray = BuildHintTray();
-            c.Add(hintTray);
+            // Keep taps off the board until the tray is dismissed.
+            hintDismiss = new VisualElement { name = "hintDismiss" };
+            hintDismiss.style.position = Position.Absolute;
+            hintDismiss.style.left = hintDismiss.style.right = 0;
+            hintDismiss.style.top = hintDismiss.style.bottom = 0;
+            hintDismiss.style.backgroundColor = new Color(.02f,.08f,.18f,.32f);
+            hintDismiss.style.display = DisplayStyle.None;
+            hintDismiss.RegisterCallback<PointerDownEvent>(e => {
+                if (e.target != hintDismiss) return;
+                e.StopImmediatePropagation();
+                CloseHintTray();
+            });
+            ui.Root.Add(hintDismiss);
+            hintDismiss.Add(hintTray);
+            hintDismiss.RegisterCallback<GeometryChangedEvent>(_ => AlignHintTray());
+            c.RegisterCallback<GeometryChangedEvent>(_ => AlignHintTray());
 
             overlay = new VisualElement { name = "overlay" };
             overlay.style.position = Position.Absolute;
@@ -322,13 +363,18 @@ namespace KelimeZirvesi.Game
             p.style.left = 0; p.style.right = 0; p.style.top = 5;
             p.style.paddingLeft = 74;
             p.style.paddingRight = icon == "heart" ? 10 : 19;
-            label = Ui.Text("0", 39, Color.white);
+            label = Ui.Text("0", 39, icon == "coin" ? new Color(1f,.9f,.56f) : icon == "gem" ? new Color(.62f,.95f,1f) : Color.white, 1);
             label.style.flexShrink = 0;
             p.Add(label);
             box.Add(p);
-            var ic = Ui.Icon(icon, 78);
+            var bezel = new VisualElement().Enamel(AlpineUi.Finish.Midnight, 94, true);
+            bezel.style.position = Position.Absolute;
+            bezel.style.width = bezel.style.height = 94;
+            bezel.style.left = -10; bezel.style.top = 1;
+            box.Add(bezel);
+            var ic = Ui.Icon(icon, 72);
             ic.style.position = Position.Absolute;
-            ic.style.left = 1; ic.style.top = 9;
+            ic.style.left = 1; ic.style.top = 12;
             box.Add(ic);
             return box;
         }
@@ -359,6 +405,7 @@ namespace KelimeZirvesi.Game
 
         void OnWalletChanged(string item, int before, int after)
         {
+            UpdateShopBalance();
             if (item.StartsWith("hint:")) RefreshHintButton();
             if (!holdHud) RefreshWallet(false);
         }
@@ -413,12 +460,13 @@ namespace KelimeZirvesi.Game
             StopVictory();
             var data = Levels.Level(language, id);
             level = data.id;
-            game = new LadderGame(data, language);
+            game = new LadderGame(data, language) { Relaxed = mode != PlayMode.Endless && eco.Store.Data.relaxed };
             runId = Guid.NewGuid().ToString("N");
             if (mode == PlayMode.Adventure) adventureLevel = level;
             title.text = mode == PlayMode.Puzzle ? Strings.Get("eco.mode.puzzleShort")
                        : mode == PlayMode.Endless ? Strings.Fmt("eco.mode.endlessShort", endlessCleared + 1)
                        : $"{Strings.Get("level")} {level}";
+            title.style.fontSize = Mathf.Min(44, 326f / Mathf.Max(1,title.text.Length));
             RefreshEvent();
             wheel.SetLetters(data.letters, language);
             if (stage != null)
@@ -474,6 +522,12 @@ namespace KelimeZirvesi.Game
 
         void RefreshLadder()
         {
+            bool waiting = game.Active >= 0 && game.FoundCount > game.Active;
+            nextStep.style.display = waiting ? DisplayStyle.Flex : DisplayStyle.None;
+            routeBar.style.display = waiting ? DisplayStyle.None : DisplayStyle.Flex;
+            if (waiting)
+                nextStep.text = language == Lang.tr ? $"Turkuaz sıra · {game.Words[game.Active].Length} harf" :
+                    Tr("", "Blue row · ", "Ligne bleue · ") + game.Words[game.Active].Length + Tr("", " letters", " lettres");
             if (routeBar.childCount != game.Words.Length)
             {
                 routeBar.Clear();
@@ -507,7 +561,44 @@ namespace KelimeZirvesi.Game
             }
         }
 
-        void RefreshHud() => hearts.text = game.Hearts.ToString();
+        void RefreshHud()
+        {
+            hearts.text = game.Relaxed ? "∞" : game.Hearts.ToString();
+        }
+
+        void ShowHeartModes()
+        {
+            if (!Playing) return;
+            wheel.ClearSelection();
+            overlay.Clear();
+            if (mode == PlayMode.Endless) { CloseOverlay(); Toast(Tr("Sonsuz modda klasik can","Classic lives in Endless","Vies classiques en mode infini"),Ui.OutlineDark); return; }
+            var card = Card(Local("Can ayarları", "Lives"), 932);
+            var body = card[0];
+            foreach (var relaxed in new[] { false, true })
+            {
+                var selected = game.Relaxed == relaxed;
+                var name = relaxed ? Local("Rahat", "Relaxed") : Local("Klasik", "Classic");
+                var button = Ui.Button(name + (selected ? Local("  ·  Seçili","  ·  Selected") : ""),
+                    selected ? "btn_green" : "btn_blue", () => {
+                        game.Relaxed = relaxed;
+                        eco.Store.Update(d => d.relaxed = relaxed);
+                        eco.Flush();
+                        RefreshHud();
+                        CloseOverlay();
+                    }, 660, 116);
+                button.name = relaxed ? "relaxed" : "classic";
+                body.Add(button);
+                string info = relaxed ? Local("Yanlış cevap can götürmez. Yıldızlar için hatasız oyna.", "Mistakes cost stars but no lives.") :
+                    Tr($"Bölüme göre can sayısı değişir. Kalan canın: {game.Hearts}", $"Lives depend on the level. Remaining: {game.Hearts}", $"Les vies dépendent du niveau. Il en reste {game.Hearts}.");
+                var note = Ui.Text(info, 35, Ui.Ink);
+                note.style.width = 765;
+                note.style.whiteSpace = WhiteSpace.Normal;
+                note.style.marginTop = 10; note.style.marginBottom = 32;
+                body.Add(note);
+            }
+            body.Add(DismissButton("eco.shop.close", CloseOverlay));
+            OpenOverlay(card);
+        }
 
         void OnSelection(string word, int count, bool added)
         {
@@ -526,7 +617,8 @@ namespace KelimeZirvesi.Game
                 case SubmitKind.Target:
                     wheel.Celebrate();
                     var great = Strings.Array("great");
-                    Toast(great.Length > 0 ? great[rng.Next(great.Length)] : "!", GoodDark);
+                    Toast(r.climbFrom == r.climbTo ? Tr("Önce turkuaz sırayı bul","Solve the blue row first","Trouve la ligne bleue") :
+                        great.Length > 0 ? great[rng.Next(great.Length)] : "!", GoodDark);
                     Play(correctClip);
                     if (stage != null) stage.Solved(r.index, r.climbFrom, r.climbTo, game.Active, r.complete, () => ShowEnd(true));
                     break;
@@ -593,23 +685,38 @@ namespace KelimeZirvesi.Game
         bool Playing => game != null && !game.Complete && !game.Failed && overlay.style.display != DisplayStyle.Flex;
 
         /// The hint button opens a tray of the four hints above the wheel.
+        void AlignHintTray()
+        {
+            if (hintTray == null || hintDismiss.panel == null) return;
+            var area = hintDismiss.WorldToLocal(ui.Controls.worldBound);
+            hintTray.style.top = area.yMin - 250;
+            hintTray.style.left = area.xMin + 40;
+            hintTray.style.width = Mathf.Max(1, area.width - 80);
+        }
+
         void ToggleHintTray()
         {
-            if (hintTray.style.display == DisplayStyle.Flex) { hintTray.style.display = DisplayStyle.None; return; }
+            if (hintTray.style.display == DisplayStyle.Flex) { CloseHintTray(); return; }
             if (!Playing) return;
             RefreshHintTray();
+            hintDismiss.style.display = DisplayStyle.Flex;
+            AlignHintTray();
             hintTray.style.display = DisplayStyle.Flex;
             Ui.PopIn(hintTray, 0.3f);
         }
 
-        void CloseHintTray() { if (hintTray != null) hintTray.style.display = DisplayStyle.None; }
+        void CloseHintTray()
+        {
+            if (hintDismiss != null) hintDismiss.style.display = DisplayStyle.None;
+            if (hintTray != null) hintTray.style.display = DisplayStyle.None;
+        }
 
         VisualElement BuildHintTray()
         {
             var tray = new VisualElement().Skin("pill_white", 230, 96);
             tray.name = "hintTray";
             tray.style.position = Position.Absolute;
-            tray.style.left = 40; tray.style.right = 40;
+            tray.style.left = 40;
             tray.style.top = -250;
             tray.style.height = 240;
             tray.style.flexDirection = FlexDirection.Row;
@@ -664,6 +771,15 @@ namespace KelimeZirvesi.Game
                 slot.Add(cap);
                 slot.AddManipulator(new Clickable(() => { Ui.Press(disc); OnHintSlot(type); }));
                 hintTray.Add(slot);
+            }
+            if (language == Lang.tr && game.Active >= 0 && Clues.TryGetValue(game.Words[game.Active],out var clue))
+            {
+                var tip = Ui.Text(clue,36,Color.white,1).Enamel(AlpineUi.Finish.Summit,86);
+                tip.style.position = Position.Absolute;
+                tip.style.top = -90; tip.style.left = tip.style.right = 0;
+                tip.style.height = 86;
+                tip.style.paddingBottom = 5;
+                hintTray.Add(tip);
             }
         }
 
@@ -830,7 +946,7 @@ namespace KelimeZirvesi.Game
         void RefreshQuestBadge()
         {
             if (questBadge == null) return;
-            int n = eco.Quests.Claimable;
+            int n = eco.Quests.Claimable + eco.Quests.SummitReady;
             questBadge.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             questCount.text = n.ToString();
         }
@@ -860,18 +976,33 @@ namespace KelimeZirvesi.Game
                 foreach (var tw in new[] { false, true })
                 {
                     var t = tw;
-                    var tab = Ui.Button(Strings.Get(t ? "eco.quest.weekly" : "eco.quest.daily"), t == w ? "btn_green" : "btn_blue", () => fill(t), 300, 100);
-                    tab.style.marginLeft = tab.style.marginRight = 8;
-                    if (t != w)
-                    {
-                        tab.Surface(Ui.Ice, 32, 5);
-                        var text = (Label)tab[0];
-                        text.style.color = Ui.Navy;
-                        text.style.unityTextOutlineWidth = 0;
-                        text.style.textShadow = new TextShadow();
-                    }
+                    var tab = Ui.Button(Strings.Get(t ? "eco.quest.weekly" : "eco.quest.daily"), t == w ? "btn_green" : "btn_blue", () => fill(t), 266, 96);
+                    tab.style.marginRight = 12;
                     tabs.Add(tab);
                 }
+                void SummitTab()
+                {
+                    list.Clear();
+                    var banner = new VisualElement().Enamel(AlpineUi.Finish.Summit, 138);
+                    banner.style.height = 138;
+                    banner.style.marginTop = 16;
+                    banner.style.justifyContent = Justify.Center;
+                    banner.Add(Ui.Text(Local("Zirve Yolu","Summit Trail"),46,Color.white,2));
+                    banner.Add(Ui.Text(Local("Bölüm bitir, bulduğun kelimeler sayılsın","Finish levels to bank words"),32,new Color(1,.91f,.55f)));
+                    list.Add(banner);
+                    for (int j=0;j<QuestManager.Summit.Length;j++)
+                    {
+                        int index = j;
+                        var t = QuestManager.Summit[j];
+                        string[] stops = language == Lang.tr ? new[]{"Çamlık","Buz Gölü","Zirve"} : language == Lang.fr ? new[]{"Pinède","Lac gelé","Sommet"} : new[]{"Pines","Ice Lake","Summit"};
+                        list.Add(QuestRow(stops[j], eco.Quests.SummitWords, t.target, t.item, t.amount, eco.Quests.SummitPaid(t.target),
+                            row => { if(eco.Quests.ClaimSummit(index)) QuestPaid(row,t.item,t.amount,SummitTab); }, j==2?"levels":j==1?"bonus":"stars3"));
+                    }
+                    note.text = Strings.Get("eco.quest.weeklyReset");
+                    for(int i=0;i<tabs.childCount;i++) tabs[i].Enamel(i==2 ? AlpineUi.Finish.Pine : AlpineUi.Finish.Glacier,96);
+                }
+                var summitTab = Ui.Button(Local("Zirve Yolu","Summit Trail"),"btn_orange",SummitTab,292,96);
+                tabs.Add(summitTab);
                 FillQuests(list, w, () => fill(w));
                 note.text = Strings.Get(w ? "eco.quest.weeklyReset" : "eco.quest.dailyReset");
             };
@@ -1008,7 +1139,19 @@ namespace KelimeZirvesi.Game
             if (eventBanner == null || eco == null) return;
             var ev = eco.Events.Active();
             eventBanner.style.display = ev != null ? DisplayStyle.Flex : DisplayStyle.None;
-            if (ev != null) eventText.text = EventLine(ev);
+            if (ev == null) return;
+            eventText.text = EventLine(ev);
+            if (language == Lang.tr || language == Lang.fr || language == Lang.en)
+            {
+                string kind = ev.kind == "bonus2x" ? "Bonus altını" : ev.kind == "quests2x" ? "Görev ödülü" : "Bölüm altını";
+                if(language==Lang.fr) kind=ev.kind=="bonus2x"?"Or bonus":ev.kind=="quests2x"?"Missions":"Or du niveau";
+                if(language==Lang.en) kind=ev.kind=="bonus2x"?"Bonus gold":ev.kind=="quests2x"?"Quest rewards":"Level gold";
+                var left = ev.ends - DateTimeOffset.Now;
+                string time = left.TotalHours >= 1 ? $"{(int)left.TotalHours} sa" : $"{Math.Max(1,left.Minutes)} dk";
+                if(language!=Lang.tr) time=time.Replace(" sa"," h").Replace(" dk"," min");
+                eventText.text = $"{ev.multiplier}× {kind}  ·  {time}";
+            }
+            eventText.style.fontSize = Mathf.Clamp(870f / Mathf.Max(1,eventText.text.Length), 19, 38);
         }
 
         static string EventLine(GameEvent ev)
@@ -1352,6 +1495,7 @@ namespace KelimeZirvesi.Game
         void ApplyCosmetics()
         {
             if (eco == null) return;
+            ApplyCollection();
             var outfit = eco.Cosmetics.Worn(Category.outfit);
             var pack = eco.Cosmetics.Worn(Category.backpack);
             var wheelTheme = eco.Cosmetics.Worn(Category.wheel);
@@ -1735,6 +1879,14 @@ namespace KelimeZirvesi.Game
 
         // ---------------- shop ----------------
 
+        int shopTab;
+        Label shopBalance;
+        void UpdateShopBalance()
+        {
+            if (shopBalance != null)
+                shopBalance.text = $"{eco.Wallet.Coins:N0} {Strings.Get("eco.item.coins")}    ·    {eco.Wallet.Diamonds:N0} {Strings.Get("eco.item.diamonds")}";
+        }
+
         void ShowShop()
         {
             if (game != null && (game.Complete || game.Failed)) return;
@@ -1745,13 +1897,37 @@ namespace KelimeZirvesi.Game
             var card = Card(Strings.Get("eco.shop.title"), 980);
             var body = card[0];
             body.style.paddingLeft = body.style.paddingRight = 36;
+            shopBalance = Ui.Text("",38,new Color(1,.94f,.69f),1).Enamel(AlpineUi.Finish.Summit,92);
+            shopBalance.style.width=870; shopBalance.style.height=92;
+            shopBalance.style.paddingBottom=6;
+            UpdateShopBalance();
+            body.Add(shopBalance);
+            var tabs=new VisualElement();
+            tabs.style.flexDirection=FlexDirection.Row;
+            tabs.style.marginTop=tabs.style.marginBottom=20;
+            body.Add(tabs);
             var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.maxHeight = 1250;
+            scroll.style.height = 1010;
+            var names = new[]{Tr("Vitrin","Shop","Boutique"), Tr("Takas","Trade","Échange"),Tr("Çantam","Bag","Mon sac")};
+            void PickTab(int selected)
+            {
+                shopTab=selected;
+                tabs.Clear();
+                for(int j=0;j<names.Length;j++)
+                {
+                    int index=j;
+                    var tab=Ui.Button(names[j],selected==j?"btn_green":"btn_blue",()=>PickTab(index),278,100);
+                    tab.style.marginRight=10;
+                    tabs.Add(tab);
+                }
+                FillShop(scroll.contentContainer);
+                scroll.scrollOffset=Vector2.zero;
+            }
             scroll.style.width = Length.Percent(100);
             scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
             body.Add(scroll);
             bridge?.Call("refresh");
-            FillShop(scroll.contentContainer);
+            PickTab(shopTab);
             var close = DismissButton("eco.shop.close", CloseOverlay);
             close.style.marginTop = 24;
             body.Add(close);
@@ -1762,6 +1938,15 @@ namespace KelimeZirvesi.Game
         {
             list.Clear();
             var ready = eco.Daily.Status() == LoginStatus.Available;
+            if (shopTab != 1 && stage != null)
+            {
+                var collection = Ui.Button(Tr("Karakter ve manzara","Heroes & scenery","Héros et décors"),"btn_orange",()=>ShowCollection(Category.hero,int.MinValue),820,104);
+                collection.style.alignSelf=Align.Center;
+                collection.style.marginBottom=14;
+                list.Add(collection);
+            }
+            if (shopTab==0)
+            {
             var dailyRow = ShopRow("chest", Strings.Get("eco.shop.daily"), Strings.Get(ready ? "eco.shop.dailyReady" : "eco.shop.dailyDone"));
             dailyRow.Add(Ui.Button(Strings.Get("eco.shop.open"), ready ? "btn_green" : "btn_blue", ShowDaily, 230, 100));
             list.Add(dailyRow);
@@ -1769,6 +1954,9 @@ namespace KelimeZirvesi.Game
             list.Add(offers);
             RenderOffers();
 
+            }
+            if (shopTab==2)
+            {
             var looksRow = ShopRow("outfit", Strings.Get("eco.cos.title"), Strings.Get("eco.cos.sub"));
             looksRow.Add(Ui.Button(Strings.Get("eco.shop.open"), "btn_blue", () => ShowCosmetics(Category.outfit), 200, 100));
             list.Add(looksRow);
@@ -1800,6 +1988,9 @@ namespace KelimeZirvesi.Game
                 list.Add(none);
             }
 
+            }
+            if(shopTab==1)
+            {
             list.Add(ShopHeading(Strings.Get("eco.shop.coins")));
             foreach (var pack in eco.Shop.CoinPacks)
             {
@@ -1828,10 +2019,15 @@ namespace KelimeZirvesi.Game
                 list.Add(row);
             }
 
-            var free = Ui.Text(Strings.Get("eco.shop.freeGems"), 34, Ui.Purple);
+            }
+            if(shopTab==0)
+            {
+            var free = Ui.Text(Strings.Get("eco.shop.freeGems"), 31, Ui.Purple);
             free.style.whiteSpace = WhiteSpace.Normal;
             free.style.marginTop = 14;
             list.Add(free);
+            }
+            if(shopTab!=2) return;
             list.Add(CloudSection());
             // Google Play requires the policy link inside the app as well as on the store page.
             var policy = Ui.Button(Local("Gizlilik politikası", "Privacy policy"), "btn_blue", () => Application.OpenURL(PrivacyPolicyUrl), 480, 96);
@@ -1843,9 +2039,11 @@ namespace KelimeZirvesi.Game
 
         void Bought(VisualElement list, string icon)
         {
-            Toast(Strings.Get("eco.shop.bought"), GoodDark);
             Play(bonusClip);
             FillShop(list);
+            var notice=Ui.Text(Strings.Get("eco.shop.bought"),34,Ui.Mint,1);
+            list.Insert(0,notice);
+            notice.schedule.Execute(()=>notice.RemoveFromHierarchy()).ExecuteLater(1700);
             RefreshHintButton();
         }
 
@@ -1862,20 +2060,30 @@ namespace KelimeZirvesi.Game
             var row = new VisualElement();
             row.style.flexDirection = FlexDirection.Row;
             row.style.alignItems = Align.Center;
-            row.style.height = 128;
-            row.style.borderBottomWidth = 3;
+            row.style.height = 150;
+            row.style.flexShrink = 0;
+            row.style.marginBottom = 12;
+            row.style.paddingLeft=18;
+            row.style.paddingRight=16;
+            row.style.backgroundColor=Color.white;
+            row.Radius(29).Border(3,new Color(.71f,.84f,.94f));
+            row.style.borderBottomWidth = 7;
             row.style.borderBottomColor = new Color(0.67f,0.81f,0.92f,0.65f);
             var ic = Ui.Icon(icon, 92);
             row.Add(ic);
             var texts = new VisualElement();
             texts.style.flexGrow = 1;
             texts.style.marginLeft = 18;
-            var t = Ui.Text(title, 44, Ui.Ink);
+            texts.style.minWidth=0;
+            texts.style.flexBasis=0;
+            var t = Ui.Text(title, title.Length > 17 ? 34 : 40, Ui.Ink);
+            t.style.whiteSpace=WhiteSpace.Normal;
             t.style.unityTextAlign = TextAnchor.MiddleLeft;
             texts.Add(t);
             if (sub != null)
             {
-                var s = Ui.Text(sub, 30, new Color(0.5f, 0.38f, 0.28f));
+                var s = Ui.Text(sub, 29, new Color(.18f,.36f,.54f));
+                s.style.whiteSpace=WhiteSpace.Normal;
                 s.style.unityTextAlign = TextAnchor.MiddleLeft;
                 texts.Add(s);
             }
@@ -2139,7 +2347,7 @@ namespace KelimeZirvesi.Game
 
         void SetPreview(string word)
         {
-            routeBar.parent.parent.style.display = word.Length == 0 && toastUntil <= Time.time ? DisplayStyle.Flex : DisplayStyle.None;
+            journey.style.display = word.Length == 0 && toastUntil <= Time.time ? DisplayStyle.Flex : DisplayStyle.None;
             var shown = TextUtil.Upper(word, language);
             while (previewBox.childCount > shown.Length) previewBox.RemoveAt(previewBox.childCount - 1);
             for (int i = 0; i < shown.Length; i++)
@@ -2164,23 +2372,26 @@ namespace KelimeZirvesi.Game
 
         void Toast(string text, Color outline)
         {
-            routeBar.parent.parent.style.display = DisplayStyle.None;
+            journey.style.display = DisplayStyle.None;
+            toast.Enamel(outline == BadDark ? AlpineUi.Finish.Berry :
+                outline == GoodDark ? AlpineUi.Finish.Pine : AlpineUi.Finish.Summit, 104);
+            toast.style.fontSize = text.Length <= 15 ? 50 : text.Length <= 25 ? 39 : text.Length <= 46 ? 32 : 26;
             toast.text = text;
             toast.style.unityTextOutlineColor = outline;
             toast.style.textShadow = new TextShadow { offset = new Vector2(0, 4), color = outline };
             toast.style.opacity = 1;
-            Ui.PopIn(toast, 0.3f);
-            toastUntil = Time.time + 1.2f;
+
+            toastUntil = Time.time + (text.Length > 16 ? 2.1f : 1.35f);
         }
 
         void PlayVictory()
         {
             StopVictory();
+            if (!eco.Store.Data.settings.sfx) return;
             victoryStart = Time.unscaledTime;
             celebrating = true;
             victory.volume = 1f;
-            if (completeClip != null) victory.PlayOneShot(completeClip, 0.8f);
-            if (cheerClip != null) victory.PlayOneShot(cheerClip, 0.42f);
+            if (summitClip != null) victory.PlayOneShot(summitClip, 0.65f);
         }
 
         void StopVictory()
@@ -2195,7 +2406,7 @@ namespace KelimeZirvesi.Game
 
         void Play(AudioClip clip, float volume = 1f)
         {
-            if (clip != null) audioSource.PlayOneShot(clip, volume);
+            if (clip != null && eco.Store.Data.settings.sfx) audioSource.PlayOneShot(clip, volume);
         }
     }
 }

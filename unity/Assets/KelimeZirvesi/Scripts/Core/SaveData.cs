@@ -30,6 +30,8 @@ namespace KelimeZirvesi.Core
         public List<QuestState> quests = Progression.QuestsFor(Progression.TodayKey());
         public LoginState login = new LoginState();
         /// Economy quests (QuestManager): the day/week they belong to and their state.
+        public bool relaxed;
+        public int summitWords;
         public string questDay = "", questWeek = "";
         public List<QuestState> dayQuests = new List<QuestState>(), weekQuests = new List<QuestState>();
         public Stats stats = new Stats();
@@ -62,6 +64,7 @@ namespace KelimeZirvesi.Core
                 ["daily"] = new Dictionary<string, object> { ["date"] = dailyDate, ["quests"] = quests.Select(q => (object)new Dictionary<string, object> {
                     ["kind"] = q.kind, ["target"] = q.target, ["reward"] = q.reward, ["progress"] = q.progress, ["claimed"] = q.claimed }).ToList() },
                 ["modes"] = new Dictionary<string, object> { ["puzzleLast"] = puzzleLast, ["puzzleStreak"] = puzzleStreak, ["puzzlesSolved"] = puzzlesSolved, ["endlessBest"] = endlessBest },
+                ["relaxed"] = relaxed, ["summitWords"] = summitWords,
                 ["quests2"] = new Dictionary<string, object> { ["day"] = questDay, ["week"] = questWeek, ["daily"] = QuestList(dayQuests), ["weekly"] = QuestList(weekQuests) },
                 ["login"] = new Dictionary<string, object> { ["last"] = login.last, ["streak"] = login.streak, ["claimedDate"] = login.claimedDate, ["day"] = login.day, ["lastSeen"] = login.lastSeen },
                 ["stats"] = new Dictionary<string, object> {
@@ -95,6 +98,8 @@ namespace KelimeZirvesi.Core
             // the interface language decides the word language too
             if (TextUtil.TryParse(get(r, "uiLang", ""), out var ul)) s.lang = ul;
             else if (TextUtil.TryParse(get(r, "lang", ""), out var wl)) s.lang = wl;
+            s.relaxed = get(r, "relaxed", false);
+            s.summitWords = Math.Max(0, Math.Min(60, get(r, "summitWords", 0)));
             s.coins = get(r, "coins", s.coins);
             s.diamonds = get(r, "diamonds", s.diamonds);
             foreach (var kv in obj(r, "stars") ?? new Dictionary<string, object>())

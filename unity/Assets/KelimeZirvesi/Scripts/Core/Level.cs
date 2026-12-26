@@ -35,7 +35,67 @@ namespace KelimeZirvesi.Core
             sets[l] = s;
             return s;
         }
-        public static LevelData Level(Lang l, int id) { var s = Get(l); return s[Math.Max(0, Math.Min(s.Count - 1, id - 1))]; }
+        public static LevelData Level(Lang l, int id)
+        {
+            var set = Get(l);
+            if (id <= set.Count) return set[Math.Max(0,id-1)];
+            return Expedition(set,l,id);
+        }
+
+        // Only curated targets can be mandatory. Bonus-only vocabulary remains optional.
+        // The same language and level number reconstruct the same board after reopening.
+        public static LevelData Expedition(List<LevelData> set, Lang language, int id)
+        {
+            var pool = set.SelectMany(l=>l.words).Distinct().OrderBy(w=>w,StringComparer.Ordinal).ToArray();
+            var seeds = pool.Where(w=>w.Length==4 || w.Length==5).ToArray();
+            uint state = unchecked((uint)id * 2654435761u + (uint)language * 97u + 1);
+            int Pick(int n)
+            {
+                state = unchecked(1664525u*state+1013904223u);
+                return (int)((state>>8) % (uint)n);
+            }
+            var seed=seeds[(int)(((long)id+id/seeds.Length)%seeds.Length)];
+            var wheel=seed.Select(c=>c.ToString()).ToList();
+            var chain=new List<string>{seed};
+            int wanted=4+Pick(3);
+            for(int step=1;step<wanted;step++)
+            {
+                var candidates=new List<string>();
+                var previous=chain[step-1];
+                foreach(var w in pool)
+                {
+                    if(chain.Contains(w) || !TextUtil.SharesLetter(previous,w)) continue;
+                    var spare=new List<string>(wheel);
+                    int needed=0;
+                    foreach(char c in w) if(!spare.Remove(c.ToString())) needed++;
+                    if(wheel.Count+needed<=7 && (step!=1 || needed>0)) candidates.Add(w);
+                }
+                if(candidates.Count==0) break;
+                string word=candidates[Pick(candidates.Count)];
+                chain.Add(word);
+                var available=new List<string>(wheel);
+                foreach(char c in word) if(!available.Remove(c.ToString())) wheel.Add(c.ToString());
+            }
+            if(chain.Count<4)
+            {
+                var templates=set.Where(l=>l.words.Length>=4).ToArray();
+                var level=templates[Pick(templates.Length)];
+                wheel=level.letters.ToList();
+                chain=level.words.ToList();
+            }
+            if(chain.Last().Length<chain.First().Length) chain.Reverse();
+            for(int i=wheel.Count-1;i>0;i--)
+            {
+                int j=Pick(i+1);
+                var tmp=wheel[i];wheel[i]=wheel[j];wheel[j]=tmp;
+            }
+            var letters=wheel.ToArray();
+            var bonus=pool.Concat(set.SelectMany(l=>l.bonus)).Distinct()
+                .Where(w=>!chain.Contains(w) && TextUtil.CanForm(w,letters)).ToArray();
+            return new LevelData { id=id, world=WorldOf(id), difficulty="medium", letters=letters,
+                words=chain.ToArray(),bonus=bonus,hearts=4,freeHints=1 };
+        }
+
         public static int WorldOf(int id) => Math.Min(WorldCount - 1, (id - 1) / PerWorld);
 
         public static List<LevelData> Parse(string json)
