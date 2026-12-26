@@ -404,6 +404,32 @@ namespace KelimeZirvesi.EditorTools
                 Check(mm.EndlessCleared("run1", 1).Count == 0 && s.Data.endlessBest == cfg.endlessDiamondsEvery, "an endless level is paid once; best run kept");
                 var copy = new SaveStore(new MemoryStorage()); copy.ImportCode(s.ExportCode());
                 Check(copy.Data.endlessBest == s.Data.endlessBest && copy.Data.puzzleStreak == s.Data.puzzleStreak, "modes survive save/load");
+                // question mode
+                Quiz.Source = n => UnityEngine.Resources.Load<UnityEngine.TextAsset>("Quiz/" + n)?.text;
+                Check(Quiz.QuestionCount >= 10000 && Quiz.Count > 3000, $"question pool: {Quiz.QuestionCount} questions, {Quiz.Count} levels");
+                var bad = new List<string>(); var used = new HashSet<string>();
+                for (int i = 1; i <= Quiz.Count; i++)
+                {
+                    var l = Quiz.Level(i); bad.AddRange(Levels.Validate(l));
+                    var lg = new LadderGame(l, Lang.tr);
+                    for (int k = 0; k < l.words.Length; k++)
+                    {
+                        used.Add(l.words[k] + l.clues[k]);
+                        if (l.clues[k].Length < 6 || l.clues[k].Length > 130) bad.Add("clue " + i);
+                        if (lg.Submit(TextUtil.Upper(l.words[k], Lang.tr)).kind != SubmitKind.Target) bad.Add("answer " + l.words[k]);
+                    }
+                    if (!lg.Complete) bad.Add("unsolvable " + i);
+                }
+                Check(bad.Count == 0, "every question level is valid and solvable" + (bad.Count > 0 ? ": " + bad[0] : ""));
+                Check(used.Count == Quiz.QuestionCount, "every question is used");
+                Check(Quiz.Level(Quiz.Count + 1).words.SequenceEqual(Quiz.Level(1).words), "question levels start over after the last");
+                int q0 = w.Coins, qd = w.Diamonds;
+                Check(mm.QuizLevel == 1 && mm.CompleteQuiz(1).Count == 1 && w.Coins == q0 + cfg.quizCoins && mm.QuizLevel == 2, "question level paid, next one open");
+                Check(mm.CompleteQuiz(1).Count == 0 && w.Coins == q0 + cfg.quizCoins, "the same question level is not paid twice");
+                for (int i = 2; i <= cfg.quizDiamondsEvery; i++) mm.CompleteQuiz(i);
+                Check(w.Diamonds == qd + cfg.quizDiamonds, "question mode pays a diamond every N levels");
+                copy.ImportCode(s.ExportCode());
+                Check(copy.Data.quizSolved == cfg.quizDiamondsEvery && s.Data.stars[Lang.tr].Count == 0, "question progress survives save/load, adventure untouched");
                 // mode levels count for quests but not for stars
                 var rm = new RewardManager(s, w, cfg); int got = 0; rm.Progress += (k, n) => { if (k == "levels") got += n; };
                 rm.ModeLevelComplete(3, 0, 5);

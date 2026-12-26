@@ -37,6 +37,8 @@ namespace KelimeZirvesi.Core
         public Stats stats = new Stats();
         /// Play modes (ModeManager): daily puzzle streak and the best endless run.
         public string puzzleLast = ""; public int puzzleStreak, puzzlesSolved, endlessBest;
+        /// Question mode: how many of its levels are finished.
+        public int quizSolved;
         public List<string> achievements = new List<string>();
         public Dictionary<Lang, List<string>> collection = TextUtil.Langs.ToDictionary(l => l, l => new List<string>());
         public List<string> chests = new List<string>();
@@ -63,7 +65,7 @@ namespace KelimeZirvesi.Core
                 ["settings"] = new Dictionary<string, object> { ["music"] = settings.music, ["sfx"] = settings.sfx, ["vibration"] = settings.vibration, ["quality"] = settings.quality },
                 ["daily"] = new Dictionary<string, object> { ["date"] = dailyDate, ["quests"] = quests.Select(q => (object)new Dictionary<string, object> {
                     ["kind"] = q.kind, ["target"] = q.target, ["reward"] = q.reward, ["progress"] = q.progress, ["claimed"] = q.claimed }).ToList() },
-                ["modes"] = new Dictionary<string, object> { ["puzzleLast"] = puzzleLast, ["puzzleStreak"] = puzzleStreak, ["puzzlesSolved"] = puzzlesSolved, ["endlessBest"] = endlessBest },
+                ["modes"] = new Dictionary<string, object> { ["puzzleLast"] = puzzleLast, ["puzzleStreak"] = puzzleStreak, ["puzzlesSolved"] = puzzlesSolved, ["endlessBest"] = endlessBest, ["quizSolved"] = quizSolved },
                 ["relaxed"] = relaxed, ["summitWords"] = summitWords,
                 ["quests2"] = new Dictionary<string, object> { ["day"] = questDay, ["week"] = questWeek, ["daily"] = QuestList(dayQuests), ["weekly"] = QuestList(weekQuests) },
                 ["login"] = new Dictionary<string, object> { ["last"] = login.last, ["streak"] = login.streak, ["claimedDate"] = login.claimedDate, ["day"] = login.day, ["lastSeen"] = login.lastSeen },
@@ -123,6 +125,7 @@ namespace KelimeZirvesi.Core
             {
                 s.puzzleLast = get(md, "puzzleLast", ""); s.puzzleStreak = Math.Max(0, get(md, "puzzleStreak", 0));
                 s.puzzlesSolved = Math.Max(0, get(md, "puzzlesSolved", 0)); s.endlessBest = Math.Max(0, get(md, "endlessBest", 0));
+                s.quizSolved = Math.Max(0, get(md, "quizSolved", 0));
             }
             var q2 = obj(r, "quests2");
             if (q2 != null)

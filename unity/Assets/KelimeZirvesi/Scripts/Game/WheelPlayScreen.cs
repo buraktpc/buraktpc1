@@ -66,7 +66,9 @@ namespace KelimeZirvesi.Game
         VisualElement ladder, overlay, previewBox, coinPill, gemPill, hintBadge, hintPrice, hintTray, questBadge;
         Label questCount;
         VisualElement trophyBadge;
-        enum PlayMode { Adventure, Puzzle, Endless }
+        enum PlayMode { Adventure, Puzzle, Endless, Quiz }
+        VisualElement quizBox;
+        Label quizText;
         PlayMode mode = PlayMode.Adventure;
         int adventureLevel = 1, endlessCleared, endlessLast;
         string endlessRun;
@@ -85,6 +87,7 @@ namespace KelimeZirvesi.Game
         {
             Levels.Source = l => Resources.Load<TextAsset>($"Levels/levels-{l}")?.text;
             Strings.Source = l => Resources.Load<TextAsset>($"Strings/strings-{l}")?.text;
+            Quiz.Source = n => Resources.Load<TextAsset>("Quiz/" + n)?.text;
             Strings.Ui = language;
             ui = GetComponent<PortraitRoot>();
             audioSource = GetComponent<AudioSource>();
@@ -236,6 +239,22 @@ namespace KelimeZirvesi.Game
             ladder.style.paddingTop = ladder.style.paddingBottom = 20;
             ladder.pickingMode = PickingMode.Ignore;
             ui.World.Add(ladder);
+
+            // Question mode: the question of the blue row, over the sky at the top of the world.
+            quizBox = new VisualElement { name = "quiz", pickingMode = PickingMode.Ignore };
+            quizBox.style.position = Position.Absolute;
+            quizBox.style.top = 14; quizBox.style.left = quizBox.style.right = 44;
+            quizBox.style.minHeight = 130;
+            quizBox.style.paddingLeft = quizBox.style.paddingRight = 34;
+            quizBox.style.paddingTop = quizBox.style.paddingBottom = 18;
+            quizBox.style.justifyContent = Justify.Center;
+            quizBox.style.backgroundColor = new Color(.05f, .13f, .25f, .93f);
+            quizBox.Radius(34).Border(4, new Color(.43f, 1f, .98f, .85f));
+            quizText = Ui.Text("", 42, Color.white);
+            quizText.style.whiteSpace = WhiteSpace.Normal;
+            quizBox.Add(quizText);
+            quizBox.style.display = DisplayStyle.None;
+            ui.World.Add(quizBox);
 
 
             // Controls: preview word, then shuffle | wheel | hint
@@ -458,13 +477,14 @@ namespace KelimeZirvesi.Game
         void LoadLevel(int id)
         {
             StopVictory();
-            var data = Levels.Level(language, id);
+            var data = mode == PlayMode.Quiz ? Quiz.Level(id) : Levels.Level(language, id);
             level = data.id;
             game = new LadderGame(data, language) { Relaxed = mode != PlayMode.Endless && eco.Store.Data.relaxed };
             runId = Guid.NewGuid().ToString("N");
             if (mode == PlayMode.Adventure) adventureLevel = level;
             title.text = mode == PlayMode.Puzzle ? Strings.Get("eco.mode.puzzleShort")
                        : mode == PlayMode.Endless ? Strings.Fmt("eco.mode.endlessShort", endlessCleared + 1)
+                       : mode == PlayMode.Quiz ? $"Soru · {level}"
                        : $"{Strings.Get("level")} {level}";
             title.style.fontSize = Mathf.Min(44, 326f / Mathf.Max(1,title.text.Length));
             RefreshEvent();
@@ -522,6 +542,9 @@ namespace KelimeZirvesi.Game
 
         void RefreshLadder()
         {
+            var clues = game.Level.clues;
+            quizBox.style.display = clues != null && game.Active >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (clues != null && game.Active >= 0) quizText.text = clues[game.Active];
             bool waiting = game.Active >= 0 && game.FoundCount > game.Active;
             nextStep.style.display = waiting ? DisplayStyle.Flex : DisplayStyle.None;
             routeBar.style.display = waiting ? DisplayStyle.None : DisplayStyle.Flex;
@@ -1214,6 +1237,9 @@ namespace KelimeZirvesi.Game
             string endlessSub = Strings.Get("eco.mode.endlessSub").Replace("{best}", eco.Store.Data.endlessBest.ToString())
                 .Replace("{c}", eco.Config.endlessCoins.ToString()).Replace("{n}", eco.Config.endlessDiamondsEvery.ToString());
             body.Add(ModeRow(PlayMode.Endless, "trophy", Strings.Get("eco.mode.endless"), endlessSub, Strings.Get("eco.mode.start"), StartEndless));
+            if (language == Lang.tr && Quiz.Count > 0)   // the questions are Turkish only
+                body.Add(ModeRow(PlayMode.Quiz, "hint_bulb", "Soru modu", $"Soruyu oku, cevabı harflerden bul. Bölüm {eco.Modes.QuizLevel} · {eco.Config.quizCoins} altın",
+                    Strings.Get("eco.mode.play"), StartQuiz));
             var note = Ui.Text(Strings.Get("eco.mode.note"), 30, new Color(0.19f,0.33f,0.49f));
             note.style.whiteSpace = WhiteSpace.Normal;
             note.style.marginTop = 12;
@@ -1234,6 +1260,12 @@ namespace KelimeZirvesi.Game
         {
             mode = PlayMode.Puzzle;
             LoadLevel(eco.Modes.PuzzleLevel(LevelCount));
+        }
+
+        void StartQuiz()
+        {
+            mode = PlayMode.Quiz;
+            LoadLevel(eco.Modes.QuizLevel);
         }
 
         void StartEndless()
@@ -1276,7 +1308,7 @@ namespace KelimeZirvesi.Game
                     var t = Ui.Text(Strings.Get("failedText"), 44, Ui.Ink);
                     t.style.whiteSpace = WhiteSpace.Normal;
                     card[0].Add(t);
-                    var again = Ui.Button(Strings.Get("tryAgain"), "btn_green", StartPuzzle);
+                    var again = Ui.Button(Strings.Get("tryAgain"), "btn_green", mode == PlayMode.Quiz ? StartQuiz : StartPuzzle);
                     again.style.marginTop = 34;
                     card[0].Add(again);
                     var back = Ui.Button(Strings.Get("eco.mode.backAdventure"), "btn_orange", BackToAdventure, 520, 110);
@@ -1301,6 +1333,15 @@ namespace KelimeZirvesi.Game
                 note = (lines.Count == 0 ? Strings.Get("eco.mode.puzzleAlready") + " " : "") + Strings.Fmt("eco.mode.streak", eco.Modes.PuzzleStreak);
                 next = BackToAdventure;
                 nextText = Strings.Get("eco.mode.backAdventure");
+            }
+            else if (mode == PlayMode.Quiz)
+            {
+                lines = eco.Modes.CompleteQuiz(level);
+                heading = "Hepsini bildin!";
+                note = string.Join("\n", game.Words.Select((w, i) => game.Level.clues[i].Contains("____")
+                    ? game.Level.clues[i].Replace("____", TextUtil.Upper(w, language)) : $"{game.Level.clues[i]}: {TextUtil.Upper(w, language)}"));
+                next = StartQuiz;
+                nextText = Strings.Get("eco.mode.next");
             }
             else
             {
@@ -1354,7 +1395,7 @@ namespace KelimeZirvesi.Game
             });
             go.style.marginTop = 28;
             b.Add(go);
-            if (mode == PlayMode.Endless)
+            if (mode == PlayMode.Endless || mode == PlayMode.Quiz)
             {
                 var stop = Ui.Button(Strings.Get("eco.mode.stop"), "btn_orange", () =>
                 {

@@ -130,6 +130,8 @@ namespace KelimeZirvesi.Core
         public int puzzleCoins = 100, puzzleDiamonds = 2;
         /// Endless mode: random levels in a row until the hearts run out.
         public int endlessCoins = 10, endlessDiamondsEvery = 5, endlessDiamonds = 1;
+        /// Question mode: gold per level, and diamonds every N levels.
+        public int quizCoins = 15, quizDiamondsEvery = 10, quizDiamonds = 1;
         /// Weekend events (Saturday and Sunday) rotate by ISO week; dated events in `events` win.
         public bool weekendEvents = true;
         public List<string> weekendKinds = new List<string> { "coins2x", "bonus2x", "quests2x" };
@@ -257,6 +259,8 @@ namespace KelimeZirvesi.Core
             c.clockToleranceMinutes = I("clockToleranceMinutes", c.clockToleranceMinutes);
             c.dailyAllAmount = I("dailyAllAmount", c.dailyAllAmount);
             c.puzzleCoins = Math.Max(0, I("puzzleCoins", c.puzzleCoins)); c.puzzleDiamonds = Math.Max(0, I("puzzleDiamonds", c.puzzleDiamonds));
+            c.quizCoins = Math.Max(0, I("quizCoins", c.quizCoins)); c.quizDiamondsEvery = Math.Max(0, I("quizDiamondsEvery", c.quizDiamondsEvery));
+            c.quizDiamonds = Math.Max(0, I("quizDiamonds", c.quizDiamonds));
             c.endlessCoins = Math.Max(0, I("endlessCoins", c.endlessCoins));
             c.endlessDiamondsEvery = Math.Max(0, I("endlessDiamondsEvery", c.endlessDiamondsEvery)); c.endlessDiamonds = Math.Max(0, I("endlessDiamonds", c.endlessDiamonds));
             if (r.TryGetValue("weekendEvents", out var we) && we is bool web) c.weekendEvents = web;
@@ -987,6 +991,29 @@ namespace KelimeZirvesi.Core
                 d.stats.diamondsEarned += config.puzzleDiamonds;
             });
             foreach (var (item, amount) in parts) lines.Add(new RewardLine { id = "puzzle", item = item, amount = amount });
+            return lines;
+        }
+
+        /// The question level to play now (from 1).
+        public int QuizLevel => store.Data.quizSolved + 1;
+
+        /// Finishes question level `level`, pays it once and opens the next one.
+        public List<RewardLine> CompleteQuiz(int level)
+        {
+            var lines = new List<RewardLine>();
+            if (level != QuizLevel) return lines;
+            store.Update(d => d.quizSolved = level);
+            var parts = new List<(string, int)>();
+            if (config.quizCoins > 0) parts.Add(("coins", config.quizCoins));
+            bool gem = config.quizDiamondsEvery > 0 && level % config.quizDiamondsEvery == 0 && config.quizDiamonds > 0;
+            if (gem) parts.Add(("diamonds", config.quizDiamonds));
+            if (parts.Count == 0 || !wallet.Grant("quiz:" + level, "quiz", parts.ToArray())) return lines;
+            store.Update(d =>
+            {
+                d.stats.coinsEarned += config.quizCoins;
+                if (gem) d.stats.diamondsEarned += config.quizDiamonds;
+            });
+            foreach (var (item, amount) in parts) lines.Add(new RewardLine { id = "quiz", item = item, amount = amount });
             return lines;
         }
 

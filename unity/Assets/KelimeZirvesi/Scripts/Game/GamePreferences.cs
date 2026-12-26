@@ -82,6 +82,11 @@ namespace KelimeZirvesi.Game
                 },660,100);
                 button.style.marginTop=12;body.Add(button);
             }
+            if(language==Lang.tr)
+            {
+                var source=Ui.Text("Soru modu kaynakları: Vikisözlük (CC BY-SA 4.0) ve Vikiveri. Kısaltılıp düzenlendi.",26,Ui.Ink);
+                source.style.whiteSpace=WhiteSpace.Normal;source.style.width=760;source.style.marginTop=20;body.Add(source);
+            }
             var close=DismissButton("eco.shop.close",CloseOverlay);
             close.style.marginTop=28;body.Add(close);
             OpenOverlay(card);

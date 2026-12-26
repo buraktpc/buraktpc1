@@ -31,3 +31,7 @@ Web sürümündeki modeller (Quaternius Universal Animation Library ve Stylized 
 |---|---|---|---|---|
 | `Art/ThirdParty/GameIcons` | game-icons.net (39 ikon, 256 px beyaz PNG'ye çevrildi) | Lorc, Delapouite, Skoll, Zeromancer (game-icons.net) | CC BY 3.0, **oyunun künye ekranında isim verilmeli** | Joker, güçlendirici, sandık, ayar, menü ikonları. |
 | `Fonts` | Nunito, Baloo 2 (Google Fonts; `Baloo2-ExtraBold.ttf` değişken dosyadan wght=800 ile üretilen kopya) | The Nunito Project Authors, The Baloo 2 Project Authors | SIL Open Font License 1.1 (`OFL-*.txt`) | Türkçe dahil 9 dilin tüm harflerini içeriyor (kontrol edildi). Fredoka Türkçe ğ/ş/İ içermediği için alınmadı. |
+
+## Soru modu
+
+`Resources/Quiz/` içindeki soru listesi **CC BY-SA 4.0** lisanslıdır: tanım, atasözü, deyim, zıt ve eş anlamlı soruları Vikisözlük'ten (tr.wiktionary.org katkıcıları) alındı, süzüldü, kısaltıldı ve soru biçimine getirildi. İl, ülke, para birimi ve element bilgileri Vikiveri'den (CC0). `Tools/sorular/elle.tsv` içindeki sorular bu oyun için yazıldı. Oyunda kaynak Ayarlar ekranında yazar.

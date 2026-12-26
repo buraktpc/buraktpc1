@@ -14,6 +14,7 @@ namespace KelimeZirvesi.Core
         public string[] letters;
         public string[] words;      // bottom → top
         public string[] bonus;
+        public string[] clues;      // question mode: the question of each word (null elsewhere)
         public int hearts;
         public int freeHints;
     }

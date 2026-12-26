@@ -1,0 +1,4 @@
+Kelime Zirvesi soru listesi (sorular-tr.txt, bolumler-tr.txt)
+Lisans: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0) https://creativecommons.org/licenses/by-sa/4.0/deed.tr
+Kaynak: Vikisözlük (https://tr.wiktionary.org) katkıcıları, kaikki.org/wiktextract dökümü. Sorular süzüldü, kısaltıldı ve değiştirildi.
+İl, ülke, para birimi, şehir ve element bilgileri: Vikiveri (https://www.wikidata.org), CC0.
