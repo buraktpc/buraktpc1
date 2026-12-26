@@ -1,0 +1,51 @@
+# Compiles only the Apple-specific code (KZBridge.swift) against the real iOS SDK and the AdMob package.
+# The Unity project itself is not built here, nothing is signed and no secrets are used.
+name: iPhone kod kontrolü
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/iphone]
+    paths:
+      - unity/Assets/KelimeZirvesi/Plugins/iOS/**
+      - .github/workflows/iphone-kod-kontrolu.yml
+permissions:
+  contents: read
+jobs:
+  derle:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Derle
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          mkdir -p "$RUNNER_TEMP/kz/Sources/KZBridge"
+          cp unity/Assets/KelimeZirvesi/Plugins/iOS/KZBridge.swift "$RUNNER_TEMP/kz/Sources/KZBridge/"
+          cd "$RUNNER_TEMP/kz"
+          cat > Package.swift <<'SWIFT'
+          // swift-tools-version:5.9
+          import PackageDescription
+          let package = Package(
+            name: "KZBridge",
+            platforms: [.iOS(.v16)],
+            products: [.library(name: "KZBridge", type: .dynamic, targets: ["KZBridge"])],
+            dependencies: [.package(url: "https://github.com/googleads/swift-package-manager-google-mobile-ads.git", from: "13.13.0")],
+            targets: [.target(name: "KZBridge", dependencies: [.product(name: "GoogleMobileAds", package: "swift-package-manager-google-mobile-ads")])]
+          )
+          SWIFT
+          ok=1
+          xcodebuild -scheme KZBridge -destination 'generic/platform=iOS' -derivedDataPath out CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || ok=0
+          tail -40 build.log
+          found=$(grep -E "(error|warning):" build.log | sed "s#$RUNNER_TEMP/##g" | sort -u | head -40 || true)
+          if [ $ok = 0 ]; then
+            [ -n "$found" ] || found=$(tail -20 build.log)
+            echo "::error::${found//$'\n'/%0A}"
+            exit 1
+          fi
+          lib=$(find out/Build/Products -type f -name KZBridge | head -1)
+          nm -gU "$lib" > symbols.txt
+          grep -q "_kz_call$" symbols.txt && grep -q "_kz_poll$" symbols.txt || { echo "::error::kz_call / kz_poll disari acilmamis"; exit 1; }
+          echo "::notice::Derlendi, $(xcodebuild -version | head -1). ${found//$'\n'/%0A}"
