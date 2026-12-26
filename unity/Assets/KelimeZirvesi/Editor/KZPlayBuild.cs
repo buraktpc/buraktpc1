@@ -48,7 +48,7 @@ namespace KelimeZirvesi.EditorTools
             bool custom = PlayerSettings.Android.useCustomKeystore;
             try
             {
-                PlayerSettings.Android.bundleVersionCode = IsInternalTest ? 7 : 8;
+                PlayerSettings.Android.bundleVersionCode = IsInternalTest ? 7 : 9;
                 PlayerSettings.bundleVersion = IsInternalTest ? "0.5.2-internal" : "0.5.2";
                 EditorUserBuildSettings.buildAppBundle = true;
                 PlayerSettings.Android.useCustomKeystore = false;
