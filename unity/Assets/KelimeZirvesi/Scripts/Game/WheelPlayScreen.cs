@@ -1198,15 +1198,16 @@ namespace KelimeZirvesi.Game
                 list.Add(n);
             }
             int coins = lines.Where(l => l.item == "coins").Sum(l => l.amount), gems = lines.Where(l => l.item == "diamonds").Sum(l => l.amount);
+            bool collecting = false;   // each window has its own, or one left on would block the next window
             var go = Ui.Button(lines.Count > 0 ? Strings.Get("eco.collect") : nextText, "btn_green", () =>
             {
-                if (overlay.userData is string s && s == "collecting") return;
-                overlay.userData = "collecting";
+                if (collecting) return;
+                collecting = true;
                 int flights = 0;
-                void Landed() { if (--flights <= 0) { holdHud = false; overlay.userData = null; RefreshWallet(false); next(); } }
+                void Landed() { if (--flights <= 0) { holdHud = false; RefreshWallet(false); next(); } }
                 if (coins > 0) { flights++; FlyIcons("coin", coinTarget ?? list, coinPill, Mathf.Clamp(coins / 4, 4, 12), Landed); }
                 if (gems > 0) { flights++; FlyIcons("gem", gemTarget ?? list, gemPill, Mathf.Clamp(gems, 2, 6), Landed); }
-                if (flights == 0) { holdHud = false; overlay.userData = null; RefreshWallet(false); next(); }
+                if (flights == 0) { holdHud = false; RefreshWallet(false); next(); }
             });
             go.style.marginTop = 28;
             b.Add(go);
@@ -1214,13 +1215,12 @@ namespace KelimeZirvesi.Game
             {
                 var stop = Ui.Button(Strings.Get("eco.mode.stop"), "btn_orange", () =>
                 {
-                    if (overlay.userData is string s && s == "collecting") return;
+                    if (collecting) return;
                     holdHud = false; RefreshWallet(false); BackToAdventure();
                 }, 420, 110);
                 stop.style.marginTop = 14;
                 b.Add(stop);
             }
-            overlay.userData = null;
             OpenOverlay(end);
         }
 
@@ -1552,6 +1552,7 @@ namespace KelimeZirvesi.Game
             var rows = new VisualElement();
             rows.style.width = Length.Percent(100);
             body.Add(rows);
+            bool collecting = false;   // each window has its own, or one left on would block the next window
             Action collectAction = null;
             var collect = Ui.Button(Strings.Get("eco.collect"), "btn_green", () => collectAction?.Invoke(), 520, 130);
             collect.style.marginTop = 24;
@@ -1597,14 +1598,13 @@ namespace KelimeZirvesi.Game
 
             collectAction = () =>
             {
-                if (overlay.userData is string st && st == "collecting") return;
-                overlay.userData = "collecting";
+                if (collecting) return;
+                collecting = true;
                 int flights = 0;
                 Action landed = () =>
                 {
                     if (--flights > 0) return;
                     holdHud = false;
-                    overlay.userData = null;
                     RefreshWallet(false);
                     RefreshHintButton();
                     ShowShop();
@@ -1950,10 +1950,11 @@ namespace KelimeZirvesi.Game
             }
 
             int coins = reward.Total("coins"), gems = reward.Total("diamonds");
+            bool collecting = false;   // each window has its own, or one left on would block the next window
             var next = Ui.Button(Strings.Get("eco.collect"), "btn_green", () =>
             {
-                if (overlay.userData is string s && s == "collecting") return;
-                overlay.userData = "collecting";
+                if (collecting) return;
+                collecting = true;
                 int flights = 0;
                 void Landed() { if (--flights <= 0) { holdHud = false; RefreshWallet(false); StartCoroutine(NextLevelSoon()); } }
                 if (coins > 0) { flights++; FlyIcons("coin", coinTarget ?? list, coinPill, Mathf.Clamp(coins / 4, 6, 14), Landed); }
@@ -1962,10 +1963,9 @@ namespace KelimeZirvesi.Game
             });
             next.style.marginTop = 30;
             b.Add(next);
-            var replay = Ui.Button(Strings.Get("replay"), "btn_orange", () => { holdHud = false; LoadLevel(level); }, 420, 110);
+            var replay = Ui.Button(Strings.Get("replay"), "btn_orange", () => { if (collecting) return; holdHud = false; LoadLevel(level); }, 420, 110);
             replay.style.marginTop = 14;
             b.Add(replay);
-            overlay.userData = null;
             OpenOverlay(end);
             PlayVictory();
         }
