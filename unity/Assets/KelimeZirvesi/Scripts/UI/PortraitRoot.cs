@@ -15,8 +15,12 @@ namespace KelimeZirvesi.UI
         public const float HudHeight = HudShare * 1920, ControlsHeight = ControlsShare * 1920;
 
         /// Screen fractions covered above and below the world zone (HUD + safe area, controls + safe area).
+        /// Editor pictures only: the height of a 1080-wide screen to pretend (0 = the real screen).
+        public static float TestHeight;
+
         public static void Insets(out float top, out float bottom)
         {
+            if (TestHeight > 0) { top = HudHeight / TestHeight; bottom = ControlsHeight / TestHeight; return; }
             float w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
             float k = Reference.x / w;                       // panel units per pixel
             float panelH = h * k;

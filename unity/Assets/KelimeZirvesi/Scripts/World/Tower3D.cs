@@ -29,7 +29,7 @@ namespace KelimeZirvesi.World
         public GameObject[] ledgeDecor;
 
         static readonly Color Ink = new Color(0.045f, 0.095f, 0.19f);
-        Material valley, beam, letters, veil, skyVeil;
+        Material valley, beam, banner, letters, veil, skyVeil;
         Transform backdrop, lowerVeil, upperVeil;
         Mesh panel;
 
@@ -112,6 +112,7 @@ namespace KelimeZirvesi.World
         {
             Destroy(panel);
             Destroy(beam);
+            Destroy(banner);
             Destroy(valley);
             Destroy(veil);
             Destroy(skyVeil);
@@ -177,7 +178,7 @@ namespace KelimeZirvesi.World
                 chest.transform.localScale = Vector3.one * 0.7f;
             }
 
-            Ladder(LadderX, 0, SummitY + 0.42f);
+            Ladder(LadderX, -9f, SummitY + 0.42f);   // runs on down behind the pines
             // Tension cable behind the right-hand brass fasteners.
             float cableLength = SummitY - FirstRung;
             var cable = Box(content, wood, "Cable", new Vector3(2.82f, FirstRung + cableLength * .5f, .17f),
@@ -298,7 +299,7 @@ namespace KelimeZirvesi.World
                 {
                     int k = j * vx + i;
                     flagVerts[k] = flagVerts[k + n] = new Vector3(i * FlagW / FlagCols, j * FlagH / FlagRows, 0);
-                    uv[k] = uv[k + n] = new Vector2(i / (float)FlagCols, j / (float)FlagRows);
+                    uv[k] = uv[k + n] = new Vector2(i / (float)FlagCols, (j / (float)FlagRows - .36f) * 4);   // undoes the timber layer's crop
                     if (i == FlagCols || j == FlagRows) continue;
                     int a = k, b = k + 1, c = k + vx, d = k + vx + 1;
                     tris.AddRange(new[] { a, c, b, b, c, d });                 // front (faces -z, the camera)
@@ -313,13 +314,10 @@ namespace KelimeZirvesi.World
             flagMesh.RecalculateBounds();
             cloth.AddComponent<MeshFilter>().sharedMesh = flagMesh;
             var r = cloth.AddComponent<MeshRenderer>();
-            r.sharedMaterial = flagCloth;
-            var tex = Resources.Load<Texture2D>("Tiles/flag");
-            var mpb = new MaterialPropertyBlock();
-            mpb.SetColor("_BaseColor", Color.white);
-            if (tex != null) mpb.SetTexture("_BaseMap", tex);
-            mpb.SetVector("_BaseMap_ST", new Vector4(1, 1, 0, 0));
-            r.SetPropertyBlock(mpb);
+            // painted like the timber: the lit cloth came out black against the sky
+            if (banner == null) banner = new Material(beam) { mainTexture = Resources.Load<Texture2D>("Tiles/flag") };
+            r.sharedMaterial = banner;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         void WaveFlag(float time)

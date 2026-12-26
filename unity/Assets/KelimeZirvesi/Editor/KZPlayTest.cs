@@ -73,13 +73,15 @@ namespace KelimeZirvesi.EditorTools
         }
 
         /// Pictures of the 9:16 screen when KZ_SHOTS names a folder (batch mode has no screen, so both layers go to textures).
+        static readonly int Tall = int.TryParse(Environment.GetEnvironmentVariable("KZ_SHOT_H"), out int tall) ? tall : 1920;
         static RenderTexture worldTex, uiTex;
         static readonly string shots = Environment.GetEnvironmentVariable("KZ_SHOTS");
         static void PrepareShots()
         {
             if (string.IsNullOrEmpty(shots)) return;
-            worldTex = new RenderTexture(1080, 1920, 24); uiTex = new RenderTexture(1080, 1920, 24);
+            worldTex = new RenderTexture(1080, Tall, 24); uiTex = new RenderTexture(1080, Tall, 24);
             Camera.main.targetTexture = worldTex;
+            PortraitRoot.TestHeight = Tall;
             var panel = screen.GetComponent<UIDocument>().panelSettings;
             panel.targetTexture = uiTex; panel.clearColor = true; panel.colorClearValue = Color.clear;
         }
@@ -96,7 +98,7 @@ namespace KelimeZirvesi.EditorTools
             Camera.main.Render();
             Color[] w = Pixels(worldTex), u = Pixels(uiTex);
             for (int i = 0; i < w.Length; i++) { var c = u[i] + w[i] * (1 - u[i].a); c.a = 1; w[i] = c; }
-            var t = new Texture2D(1080, 1920, TextureFormat.RGBA32, false); t.SetPixels(w);
+            var t = new Texture2D(1080, Tall, TextureFormat.RGBA32, false); t.SetPixels(w);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, name + ".png"), t.EncodeToPNG());
         }
 
@@ -168,6 +170,7 @@ namespace KelimeZirvesi.EditorTools
             Check(quiz.Level.clues[1].Equals(question.userData), "doğru cevaptan sonra sıradaki soru geldi");
             Shot("soru2");
             for (int k = 1; k < quiz.Words.Length; k++) { Call("OnWord", quiz.Words[k]); yield return 1.5; if (k == quiz.Words.Length - 2) Shot("soru3"); }
+            Shot("zirve");
             for (int k = 0; k < 40 && !Get<bool>("holdHud"); k++) yield return 0.25;
             yield return 2.0;
             Shot("soru-sonu");

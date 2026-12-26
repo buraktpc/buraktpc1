@@ -21,6 +21,8 @@ namespace KelimeZirvesi.World
         [Range(0, 0.6f)] public float bottomInset = 0.35f;
         [Tooltip("Where the climber stands inside the visible gap (0 = bottom edge, 1 = top edge).")]
         [Range(0.05f, 0.5f)] public float climberAnchor = 0.08f;
+        [Tooltip("Distance from the HUD down to the climber's feet, in 1080-wide panel units.")]
+        public float climberBelowHud = 858f;
         [Tooltip("World width that must fit across the screen.")]
         public float fitWidth = 7.8f;
         public float minDistance = 11f;
@@ -147,7 +149,11 @@ namespace KelimeZirvesi.World
             float dist = Mathf.Max(distW, distH, minDistance);
             // keep the climber low in the gap so the ledges above stay in view
             float gapH = 2 * dist * tanHalf * visibleH;
-            float y = camY + (0.5f - climberAnchor) * gapH;
+            // The row being solved belongs right under the question box, also on tall phones: the climber
+            // stands a fixed distance (panel units) below the HUD, and the extra room goes underneath.
+            float gapPx = visibleH * 1080f / aspect;
+            float anchor = Mathf.Max(climberAnchor, 1 - climberBelowHud / gapPx);
+            float y = camY + (0.5f - anchor) * gapH;
             cam.transform.position = new Vector3(1.0f, y + 0.8f, -dist);
             cam.transform.LookAt(new Vector3(0.2f, y - 0.3f, 0));
             tower.FrameValley(cam, camY, topInset, bottomInset);
