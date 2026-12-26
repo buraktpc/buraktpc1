@@ -67,6 +67,13 @@ namespace KelimeZirvesi.Game
             }
         }
 
+        /// Forgets every manager; the next Instance reads the save from disk again.
+        public static void Restart()
+        {
+            if (instance != null) Destroy(instance.gameObject);
+            instance = null;
+        }
+
         public SaveStore Store { get; private set; }
         public Wallet Wallet { get; private set; }
         public HintInventory Hints { get; private set; }
@@ -119,7 +126,7 @@ namespace KelimeZirvesi.Game
             try { Store.Flush(); } catch (Exception e) { Debug.LogError("Kelime Zirvesi: save failed: " + e.Message); }
         }
 
-        void OnApplicationPause(bool paused) { Daily?.Touch(); if (paused) Flush(); }
-        void OnApplicationQuit() { Daily?.Touch(); Flush(); }
+        void OnApplicationPause(bool paused) { if (instance != this) return; Daily?.Touch(); if (paused) Flush(); }
+        void OnApplicationQuit() { if (instance != this) return; Daily?.Touch(); Flush(); }
     }
 }

@@ -11,6 +11,8 @@ namespace KelimeZirvesi.EditorTools
 {
     public sealed class KZCommerceBuild : IPostGenerateGradleAndroidProject
     {
+        /// Public project number from Play Console > Play Games Services.
+        const string PlayGamesProject = "512302030699";
         public int callbackOrder => 500;
         public void OnPostGenerateGradleAndroidProject(string path)
         {
@@ -30,6 +32,7 @@ dependencies {
     implementation 'com.android.billingclient:billing:9.0.0'
     implementation 'com.google.android.gms:play-services-ads:25.6.0'
     implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    implementation 'com.google.android.gms:play-services-games-v2:22.1.0'
 }
 // End KZ commerce
 ";
@@ -42,12 +45,22 @@ dependencies {
             foreach (var el in new System.Collections.Generic.List<XElement>(application.Elements("meta-data")))
                 if ((string)el.Attribute(a + "name") == name) el.Remove();
             application.Add(new XElement("meta-data", new XAttribute(a + "name", name), new XAttribute(a + "value", app)));
+            // The Play Games project number has to be a string resource: as a plain value it is read as a number.
+            const string games = "com.google.android.gms.games.APP_ID";
+            foreach (var el in new System.Collections.Generic.List<XElement>(application.Elements("meta-data")))
+                if ((string)el.Attribute(a + "name") == games) el.Remove();
+            application.Add(new XElement("meta-data", new XAttribute(a + "name", games), new XAttribute(a + "value", "@string/kz_games_app_id")));
+            var values = Path.Combine(path, "src/main/res/values");
+            Directory.CreateDirectory(values);
+            File.WriteAllText(Path.Combine(values, "kz_games.xml"),
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"kz_games_app_id\" translatable=\"false\">" + PlayGamesProject + "</string>\n</resources>\n");
             xml.Save(manifest);
             var dir = Path.Combine(path, "src/main/java/com/kelimezirvesi/oyun");
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "Commerce.java"),
                 File.ReadAllText("Assets/KelimeZirvesi/Editor/Commerce.java.txt")
                 .Replace("@UNIT@", unit).Replace("@PLAYKEY@", test ? "" : key));
+            File.Copy("Assets/KelimeZirvesi/Editor/CloudSave.java.txt", Path.Combine(dir, "CloudSave.java"), true);
         }
     }
 }

@@ -397,6 +397,44 @@ namespace KelimeZirvesi.EditorTools
                 Check(found.Count == 0, $"rated words {pair.Key}: {string.Join(", ", found)}");
             }
 
+            // Cloud save: which side wins, and paid diamonds never get lost.
+            {
+                SaveData Save(int levels, double seconds, params string[] runs)
+                {
+                    var d = new SaveData();
+                    for (int i = 1; i <= levels; i++) d.stars[Lang.tr][i] = 1;
+                    d.stats.playSeconds = seconds;
+                    foreach (var x in runs) d.grants.Add("run:" + x);
+                    return d;
+                }
+                var fresh = Save(0, 12);
+                var three = Save(3, 300, "a", "b", "c");
+                var five = Save(5, 500, "a", "b", "c", "d", "e");
+                var other = Save(4, 400, "x", "y", "z", "q");
+                Check(CloudSync.Decide(fresh, five) == CloudChoice.Restore, "cloud: reinstall restores");
+                Check(CloudSync.Decide(five, null) == CloudChoice.Upload, "cloud: empty cloud gets this save");
+                Check(CloudSync.Decide(five, fresh) == CloudChoice.Upload, "cloud: a fresh save never wins");
+                Check(CloudSync.Decide(five, three) == CloudChoice.Upload, "cloud: this phone is ahead");
+                Check(CloudSync.Decide(three, five) == CloudChoice.Restore, "cloud: another phone went on");
+                Check(CloudSync.Decide(three, other) == CloudChoice.Ask && CloudSync.Decide(five, other) == CloudChoice.Ask, "cloud: different games ask");
+                Check(CloudSync.Decide(three, three) == CloudChoice.Upload, "cloud: same save does not reload");
+                Check(CloudSync.Decide(three, Save(3, 350, "a", "b", "c")) == CloudChoice.Restore, "cloud: same levels, played longer elsewhere");
+                Check(CloudSync.Progress(five) > CloudSync.Progress(three) && CloudSync.Progress(Save(5, 501)) > CloudSync.Progress(five), "cloud: progress order");
+
+                var cs = new SaveStore(new MemoryStorage()) { Data = five };
+                var back = CloudSync.Read(cs.ExportCode());
+                Check(back != null && CloudSync.Levels(back) == 5 && back.ToJson() == five.ToJson(), "cloud: code round trip");
+                Check(CloudSync.Read("") == null && CloudSync.Read(cs.ExportCode() + "A") == null && CloudSync.Read("KZ1.x.%%") == null, "cloud: damaged code is ignored");
+
+                var ps = new SaveStore(new MemoryStorage()); var pw = new Wallet(ps);
+                CommerceRewards.Deliver(ps, pw, "kz_gems_75", "paid1", 1, out _);
+                CommerceRewards.Deliver(ps, pw, "video", "ad1", 1, out _);
+                int had = five.diamonds, coinsHad = five.coins;
+                Check(CloudSync.CarryPurchases(ps.Data, five) == 75 && five.diamonds == had + 75 && five.coins == coinsHad, "cloud: paid diamonds are carried");
+                Check(CloudSync.CarryPurchases(ps.Data, five) == 0 && five.diamonds == had + 75, "cloud: carried only once");
+                Check(CommerceRewards.Deliver(new SaveStore(new MemoryStorage()) { Data = five }, new Wallet(new SaveStore(new MemoryStorage()) { Data = five }), "kz_gems_75", "paid1", 1, out bool again) && !again, "cloud: a carried receipt is not paid twice");
+            }
+
             string msg = fails.Count == 0 ? $"Ekonomi testleri: {count}/{count} geçti." : $"Ekonomi testleri: {count - fails.Count}/{count} geçti. Kalan: {string.Join("; ", fails)}";
             if (fails.Count == 0) Debug.Log(msg); else Debug.LogError(msg);
             return msg;

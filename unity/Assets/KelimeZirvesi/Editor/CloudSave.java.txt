@@ -1,0 +1,82 @@
+package com.kelimezirvesi.oyun;
+
+import android.app.Activity;
+import androidx.annotation.Keep;
+import com.google.android.gms.games.*;
+import com.google.android.gms.games.snapshot.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/** One saved game in the player's own Google Play Games account. */
+@Keep
+public final class CloudSave {
+    private final Queue<String> events = new ConcurrentLinkedQueue<>();
+    private final Activity activity;
+    private final String name;
+    private boolean busy;
+    private String seen = "";   // cloud content this phone already knows
+
+    public CloudSave(Activity activity) {
+        this.activity = activity;
+        // The test app shares the Play Games project, so it must not touch the real game's save.
+        name = activity.getPackageName().endsWith(".deneme") ? "kelime-zirvesi-deneme" : "kelime-zirvesi";
+        check();
+    }
+
+    public String poll() { return events.poll(); }
+
+    public void check() {
+        activity.runOnUiThread(() -> PlayGames.getGamesSignInClient(activity).isAuthenticated()
+            .addOnCompleteListener(t -> events.add(t.isSuccessful() && t.getResult().isAuthenticated() ? "auth|1" : "auth|0")));
+    }
+    public void signIn() {
+        activity.runOnUiThread(() -> PlayGames.getGamesSignInClient(activity).signIn()
+            .addOnCompleteListener(t -> events.add(t.isSuccessful() && t.getResult().isAuthenticated() ? "auth|1" : "auth|failed")));
+    }
+
+    public void load() { open(null, 0, 0, ""); }
+
+    /** Writes only over content this phone has seen; anything newer is reported as "data" instead. */
+    public void save(String data, long progress, long playedMs, String description) { open(data, progress, playedMs, description); }
+
+    private void open(String data, long progress, long playedMs, String description) {
+        activity.runOnUiThread(() -> {
+            if (busy) { events.add("busy"); return; }
+            busy = true;
+            SnapshotsClient client = PlayGames.getSnapshotsClient(activity);
+            client.open(name, true, SnapshotsClient.RESOLUTION_POLICY_HIGHEST_PROGRESS)
+                .addOnFailureListener(this::fail)
+                .addOnSuccessListener(result -> {
+                    Snapshot snapshot = result.getData();
+                    if (snapshot == null) { fail(new IOException("conflict")); return; }
+                    String cloud;
+                    try {
+                        byte[] bytes = snapshot.getSnapshotContents().readFully();
+                        cloud = bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8);
+                    } catch (IOException e) { client.discardAndClose(snapshot); fail(e); return; }
+                    if (data == null || !cloud.equals(seen)) {
+                        client.discardAndClose(snapshot);
+                        seen = cloud;
+                        busy = false;
+                        events.add("data|" + cloud);
+                        android.util.Log.i("KZCloud", "read " + cloud.length());
+                        return;
+                    }
+                    if (!snapshot.getSnapshotContents().writeBytes(data.getBytes(StandardCharsets.UTF_8))) {
+                        client.discardAndClose(snapshot); fail(new IOException("write")); return;
+                    }
+                    client.commitAndClose(snapshot, new SnapshotMetadataChange.Builder()
+                            .setDescription(description).setProgressValue(progress).setPlayedTimeMillis(playedMs).build())
+                        .addOnFailureListener(this::fail)
+                        .addOnSuccessListener(m -> { seen = data; busy = false; events.add("saved"); android.util.Log.i("KZCloud", "saved " + data.length()); });
+                });
+        });
+    }
+    private void fail(Exception e) {
+        busy = false;
+        android.util.Log.w("KZCloud", "cloud save: " + e.getClass().getSimpleName() + " " + e.getMessage());
+        events.add("error");
+    }
+}

@@ -14,9 +14,13 @@ namespace KelimeZirvesi.UI
         /// True until the intro has left the screen.
         public static bool Showing { get; private set; }
 
+        /// Set before a scene reload that should not replay the intro.
+        public static bool SkipNext;
+
         public static void Show(VisualElement root)
         {
             Showing = false;
+            if (SkipNext) { SkipNext = false; return; }
             var art = Resources.Load<Texture2D>("Intro/Splash");
             var scoutArt = Resources.Load<Texture2D>("Intro/Scout");
             if (art == null || scoutArt == null) return;

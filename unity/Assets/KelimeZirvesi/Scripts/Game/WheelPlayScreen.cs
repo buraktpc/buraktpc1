@@ -109,6 +109,7 @@ namespace KelimeZirvesi.Game
             IntroScreen.Show(ui.Root);
             if (continueFromSave) level = Mathf.Max(level, eco.Store.Unlocked(language));
             LoadLevel(level);
+            InitCloud();
             if (eco.Daily.Status() == LoginStatus.Available) StartCoroutine(ShowDailySoon());
         }
 
@@ -127,11 +128,12 @@ namespace KelimeZirvesi.Game
 
         void OnEnable() { InputSystem.onEvent += OnInputEvent; }
 
-        void OnDestroy() { bridge?.Dispose(); if (eco != null) { eco.Wallet.Changed -= OnWalletChanged; eco.Quests.Changed -= RefreshQuestBadge; eco.Cosmetics.Changed -= OnCosmeticChanged; eco.Achievements.Changed -= RefreshTrophyBadge; } }
+        void OnDestroy() { bridge?.Dispose(); CloseCloud(); if (eco != null) { eco.Wallet.Changed -= OnWalletChanged; eco.Quests.Changed -= RefreshQuestBadge; eco.Cosmetics.Changed -= OnCosmeticChanged; eco.Achievements.Changed -= RefreshTrophyBadge; } }
 
         void Update()
         {
             PollCommerce();
+            PollCloud();
             if (backPressed) { backPressed = false; GoBack(); }
             if (celebrating)
             {
@@ -1830,6 +1832,7 @@ namespace KelimeZirvesi.Game
             free.style.whiteSpace = WhiteSpace.Normal;
             free.style.marginTop = 14;
             list.Add(free);
+            list.Add(CloudSection());
             // Google Play requires the policy link inside the app as well as on the store page.
             var policy = Ui.Button(Local("Gizlilik politikası", "Privacy policy"), "btn_blue", () => Application.OpenURL(PrivacyPolicyUrl), 480, 96);
             policy.name = "privacyPolicy";

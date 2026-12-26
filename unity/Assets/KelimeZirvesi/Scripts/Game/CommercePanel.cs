@@ -32,6 +32,7 @@ namespace KelimeZirvesi.Game
         void OnApplicationFocus(bool focused)
         {
             if (focused) bridge?.Call("refresh");
+            CloudFocus(focused);
         }
 
         void PollCommerce()
