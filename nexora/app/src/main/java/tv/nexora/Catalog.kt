@@ -11,7 +11,7 @@ import org.json.JSONObject
 
 internal data class TitleCard(
     val id: String, val name: String, val description: String, val year: String,
-    val poster: String?, val background: String?
+    val poster: String?, val background: String?, val logo: String?, val runtime: String, val genres: String
 )
 internal data class Shelf(val label: String, val entries: List<TitleCard>)
 internal class Feed(val label: String, val type: String, val url: String)
@@ -54,7 +54,8 @@ internal object Catalog {
         val name = it.field("name")
         if (id.isBlank() || name.isBlank() || it.field("type").ifEmpty { type } != type) null
         else TitleCard(id, name, it.field("description"), it.field("releaseInfo").ifEmpty { it.field("year") },
-            it.image("poster"), it.image("background"))
+            it.image("poster"), it.image("background"), it.image("logo"), it.field("runtime"),
+            it.optJSONArray("genres")?.let { list -> (0 until minOf(3, list.length())).joinToString("  ·  ") { i -> list.optString(i) } }.orEmpty())
     }.distinctBy { it.id }.take(60).toList()
 
     private fun read(address: String): String {

@@ -31,22 +31,21 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.Reader
-import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import tv.nexora.core.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = mint)) { TvHome() } }
+        setContent { Jadeh { TvHome() } }
     }
 }
 
-private val mint = Color(0xFF80F5D4)
-private val ink = Color(0xFF080D19)
+internal val accent: Color @Composable get() = LocalNight.current.focus
+internal val ink: Color @Composable get() = LocalNight.current.base
 private val muted = Color(0xFFB7C2D6)
 
 @Composable
@@ -54,6 +53,7 @@ private fun TvHome() {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val prefs = remember { context.getSharedPreferences("tv", 0) }
+    val vault = remember { Vault(context) }
     val player = remember { ExoPlayer.Builder(context).build() }
     val output = remember { Media3Output(player) }
     val directory = remember { M3uDirectory(output) }
@@ -66,6 +66,8 @@ private fun TvHome() {
     var selected by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var syncing by remember { mutableStateOf(false) }
+    var metrics by remember { mutableStateOf("Media3  ·  Henüz yayın açılmadı") }
     var dialog by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val sourceFocus = remember { FocusRequester() }
@@ -80,8 +82,16 @@ private fun TvHome() {
     }
     DisposableEffect(owner, player) {
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) {
+                    val size = player.videoSize
+                    metrics = if (size.width > 0) "Son yayın  ·  ${size.width} × ${size.height}  ·  Media3"
+                        else "Son yayın  ·  Media3 hazır"
+                }
+            }
             override fun onPlayerError(error: PlaybackException) {
                 if (playing != null) {
+                    metrics = "Media3  ·  Hata ${error.errorCode}"
                     notice = "Yayın açılmadı. Bağlantıyı veya yayın biçimini kontrol et."
                     leave()
                 }
@@ -99,36 +109,62 @@ private fun TvHome() {
             player.release()
         }
     }
-    fun importList(open: () -> Reader) {
+    fun importList(address: String, restore: Boolean = false) {
         if (loading) return
         loading = true
         notice = ""
         scope.launch {
             try {
-                directory.replace("local", open)
+                directory.replace("local") {
+                    if (address.startsWith("content://")) {
+                        checkNotNull(context.contentResolver.openInputStream(Uri.parse(address))).reader()
+                    } else {
+                        require(address.startsWith("https://"))
+                        val connection = java.net.URI(address).toURL().openConnection() as HttpsURLConnection
+                        connection.connectTimeout = 10000
+                        connection.readTimeout = 15000
+                        connection.inputStream.reader()
+                    }
+                }
                 channels = directory.channels("local")
-                page = 0
-                selected = channels.first().channelId
-                list.scrollToItem(0)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                notice = "Liste okunamadı. M3U dosyasını veya HTTPS adresini kontrol et."
-            } finally {
-                loading = false
-            }
+                if (!restore) {
+                    page = 0
+                    selected = channels.first().channelId
+                    try {
+                        withContext(Dispatchers.IO) {
+                            if (address.startsWith("content://")) context.contentResolver.takePersistableUriPermission(
+                                Uri.parse(address), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            vault.save("iptv", address)
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { notice = "Liste açıldı ancak bu cihazda kaydedilemedi." }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { notice = "Liste okunamadı. M3U dosyasını veya HTTPS adresini kontrol et." }
+            finally { loading = false }
         }
     }
+    fun refresh(manual: Boolean) {
+        if (syncing || loading) return
+        notice = ""
+        syncing = true
+        scope.launch {
+            try {
+                val (iptv, catalog) = withContext(Dispatchers.IO) { vault.read("iptv") to vault.read("catalog") }
+                if (iptv != null) importList(iptv, true)
+                if (catalog != null) feeds = Catalog.connect(catalog)
+                if (manual && notice.isBlank()) notice = if (iptv == null && catalog == null) "Kayıtlı kaynak yok." else "Kaynak kontrolü tamamlandı."
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { notice = "Kayıtlı kaynaklardan biri yüklenemedi." }
+            finally { syncing = false }
+        }
+    }
+    LaunchedEffect(Unit) { refresh(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) importList { checkNotNull(context.contentResolver.openInputStream(uri)).reader() }
+        if (uri != null) importList(uri.toString())
     }
     if (playing != null) {
-        BackHandler { leave() }
-        AndroidView(factory = { PlayerView(it).apply {
-            this.player = player
-            useController = false
-            keepScreenOn = true
-        } }, modifier = Modifier.fillMaxSize().background(Color.Black))
+        Cinema(player, playing!!.name, null) { leave() }
         return
     }
     val index = remember(visible, selected) {
@@ -146,26 +182,44 @@ private fun TvHome() {
     }
     BackHandler(page != 0 && !dialog) { page = 0 }
     Row(Modifier.fillMaxSize().background(ink)) {
-        Column(Modifier.fillMaxHeight().width(172.dp).background(Color(0xFF0D1425))
-            .padding(horizontal = 14.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("NEXORA", Modifier.padding(start = 10.dp, bottom = 27.dp), mint,
-                fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-            listOf("Canlı TV", "Favoriler", "Filmler", "Diziler").forEachIndexed { i, title ->
+        Column(Modifier.fillMaxHeight().width(172.dp).background(LocalNight.current.panel)
+            .padding(horizontal = 14.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Jadeh", Modifier.padding(start = 10.dp, bottom = 12.dp), accent,
+                fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            listOf("Canlı TV", "Favoriler", "Filmler", "Diziler", "Konsol").forEachIndexed { i, title ->
                 Tile(title, active = page == i) { page = i }
             }
             Spacer(Modifier.weight(1f))
-            Tile("M3U adresi", Modifier.focusRequester(sourceFocus)) { if (!loading) dialog = true }
+            Tile("M3U adresi", Modifier.focusRequester(sourceFocus)) { if (!loading && !syncing) dialog = true }
             Tile("Dosya aç") {
-                if (!loading) try { picker.launch(arrayOf("*/*")) }
+                if (!loading && !syncing) try { picker.launch(arrayOf("*/*")) }
                 catch (_: android.content.ActivityNotFoundException) { notice = "Dosya seçici yok. M3U adresi seçeneğini kullan." }
             }
         }
-        if (page >= 2) Browse(if (page == 2) "movie" else "series", feeds) { feeds = it }
+        if (page == 4) Console(channels.size, favorites.size, feeds, notice, loading || syncing, metrics,
+            refresh = { refresh(true) }, clear = {
+                vault.clear()
+                directory.forget("local")
+                channels = emptyList()
+                feeds = emptyList()
+                selected = null
+                notice = "Kaynaklar kaldırıldı."
+            })
+        else if (page >= 2) Browse(if (page == 2) "movie" else "series", feeds, syncing) { address, found ->
+            syncing = true
+            feeds = found
+            scope.launch {
+                try { withContext(Dispatchers.IO) { vault.save("catalog", address) } }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { notice = "Katalog kaydedilemedi." }
+                finally { syncing = false }
+            }
+        }
         else Column(Modifier.weight(1f)) {
             Box(Modifier.fillMaxWidth().fillMaxHeight(if (channels.isEmpty()) .63f else .38f)) {
                 Horizon()
                 Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp)) {
-                    Text("N E X O R A    /    T V", color = mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Jadeh    /    TV", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(if (channels.isEmpty()) "İlk yayınını ekle" else if (page == 0) "Canlı TV" else "Favoriler",
                         color = Color.White, fontWeight = FontWeight.Bold, fontSize = 35.sp)
                     Text(if (channels.isEmpty()) "HTTPS liste adresini gir veya M3U dosyanı aç." else "${visible.size} kanal",
@@ -173,7 +227,7 @@ private fun TvHome() {
                 }
             }
             Column(Modifier.padding(horizontal = 26.dp, vertical = 10.dp)) {
-                if (loading) Text("Liste yükleniyor…", color = mint)
+                if (loading) Text("Liste yükleniyor…", color = accent)
                 if (notice.isNotEmpty()) Text(notice, color = Color(0xFFFFB99D), fontSize = 14.sp)
                 if (visible.isEmpty() && !loading) {
                     Text(if (channels.isEmpty()) "Kaynak eklemek için soldaki menüyü kullan."
@@ -204,12 +258,7 @@ private fun TvHome() {
     }
     if (dialog) AddressDialog({ dialog = false }) { address ->
         dialog = false
-        importList {
-            val connection = URL(address).openConnection() as HttpsURLConnection
-            connection.connectTimeout = 10000
-            connection.readTimeout = 15000
-            connection.inputStream.reader()
-        }
+        importList(address)
     }
 }
 
@@ -233,9 +282,9 @@ internal fun Tile(title: String, modifier: Modifier = Modifier, active: Boolean 
                  detail: String? = null, click: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
-    val color = if (focused) ink else if (active) mint else Color.White
+    val color = if (focused) ink else if (active) accent else Color.White
     Row(modifier.fillMaxWidth().height(46.dp).onFocusChanged { focused = it.isFocused }
-        .background(if (focused) mint else if (active) Color(0xFF17413F) else Color(0xFF172034), shape)
+        .background(if (focused) accent else if (active) LocalNight.current.glow.copy(.42f) else LocalNight.current.sky.copy(.48f), shape)
         .clickable(onClick = click).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -246,12 +295,19 @@ internal fun Tile(title: String, modifier: Modifier = Modifier, active: Boolean 
 
 @Composable
 internal fun Horizon() {
+    val night = LocalNight.current
+    val ink = night.base
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF132148), Color(0xFF9265AA), Color(0xFFFF916C))))
-        drawCircle(Color(0xFFFFDBA4), h * .21f, Offset(w * .77f, h * .50f))
-        listOf(0xFF594676, 0xFF30335A, 0xFF141E38).forEachIndexed { layer, shade ->
+        drawRect(Brush.verticalGradient(listOf(night.base, night.sky, night.glow)))
+        val moon = Offset(w * .77f, h * .46f)
+        drawCircle(Brush.radialGradient(listOf(night.focus.copy(.45f), Color.Transparent), moon, h * .56f), h * .56f, moon)
+        drawCircle(night.focus, h * .16f, moon)
+        repeat(52) { i ->
+            drawCircle(Color.White.copy(.52f), 1.1f, Offset(w * ((i * 43) % 97) / 97f, h * ((i * 23) % 41) / 90f))
+        }
+        listOf(night.glow.copy(.7f), night.sky, night.panel).forEachIndexed { layer, shade ->
             val ridge = Path().apply {
                 moveTo(0f, h)
                 for (i in 0..120) {
@@ -263,7 +319,7 @@ internal fun Horizon() {
                 lineTo(w, h)
                 close()
             }
-            drawPath(ridge, Color(shade))
+            drawPath(ridge, shade)
         }
         drawRect(Brush.horizontalGradient(listOf(ink, ink.copy(alpha = .7f), Color.Transparent)))
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, ink), startY = h * .7f))

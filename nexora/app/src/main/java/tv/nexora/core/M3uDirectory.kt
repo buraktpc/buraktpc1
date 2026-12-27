@@ -90,6 +90,8 @@ class M3uDirectory(private val output: StreamOutput) : ChannelDirectory {
         output.start(entry.url)
     }
 
+    fun forget(sourceId: String) { sources.remove(sourceId) }
+
     override fun stop() = output.stop()
 
     private companion object {

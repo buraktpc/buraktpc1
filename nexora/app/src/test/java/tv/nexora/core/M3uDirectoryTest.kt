@@ -71,4 +71,15 @@ class M3uDirectoryTest {
         assertEquals(50000, load(data))
         assertEquals(50000, directory.channels("a").size)
     }
+
+    @Test fun forgetOnlyRequestedSource() = runBlocking {
+        load(url)
+        load(url, "other")
+        val oldId = directory.channels("a").single().channelId
+        directory.forget("a")
+        assertTrue(directory.channels("a").isEmpty())
+        assertTrue(runCatching { directory.play("a", oldId) }.isFailure)
+        assertNull(current)
+        assertEquals(1, directory.channels("other").size)
+    }
 }

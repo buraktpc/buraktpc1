@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "NexoraTV"
+rootProject.name = "Jadeh"
 include(":app")

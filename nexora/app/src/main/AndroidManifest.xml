@@ -2,9 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-feature android:name="android.software.leanback" android:required="true"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
-    <application android:label="NEXORA TV" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+    <application android:label="Jadeh" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
         android:allowBackup="false" android:usesCleartextTraffic="false"
-        android:icon="@drawable/banner" android:banner="@drawable/banner">
+        android:icon="@drawable/jadeh" android:banner="@drawable/banner">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
