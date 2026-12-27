@@ -14,3 +14,4 @@ interface ChannelDirectory {
     suspend fun play(sourceId: String, channelId: String)
     fun stop()
 }
+
