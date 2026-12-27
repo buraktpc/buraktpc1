@@ -61,6 +61,7 @@ private fun TvHome() {
     var channels by remember { mutableStateOf(emptyList<Channel>()) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("stars", null)?.toSet().orEmpty()) }
     var page by remember { mutableIntStateOf(0) }
+    var feeds by remember { mutableStateOf(emptyList<Feed>()) }
     var playing by remember { mutableStateOf<Channel?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf("") }
@@ -134,7 +135,7 @@ private fun TvHome() {
         visible.indexOfFirst { it.channelId == selected }.coerceAtLeast(0)
     }
     LaunchedEffect(page, loading, dialog, visible) {
-        if (dialog || loading) return@LaunchedEffect
+        if (dialog || loading || page >= 2) return@LaunchedEffect
         if (visible.isEmpty()) sourceFocus.requestFocus()
         else {
             list.scrollToItem(index)
@@ -149,17 +150,18 @@ private fun TvHome() {
             .padding(horizontal = 14.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("NEXORA", Modifier.padding(start = 10.dp, bottom = 27.dp), mint,
                 fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-            listOf("Canlı TV", "Favoriler").forEachIndexed { i, title ->
+            listOf("Canlı TV", "Favoriler", "Filmler", "Diziler").forEachIndexed { i, title ->
                 Tile(title, active = page == i) { page = i }
             }
             Spacer(Modifier.weight(1f))
-            Tile("Adres gir", Modifier.focusRequester(sourceFocus)) { if (!loading) dialog = true }
+            Tile("M3U adresi", Modifier.focusRequester(sourceFocus)) { if (!loading) dialog = true }
             Tile("Dosya aç") {
                 if (!loading) try { picker.launch(arrayOf("*/*")) }
-                catch (_: android.content.ActivityNotFoundException) { notice = "Dosya seçici yok. Adres gir seçeneğini kullan." }
+                catch (_: android.content.ActivityNotFoundException) { notice = "Dosya seçici yok. M3U adresi seçeneğini kullan." }
             }
         }
-        Column(Modifier.weight(1f)) {
+        if (page >= 2) Browse(if (page == 2) "movie" else "series", feeds) { feeds = it }
+        else Column(Modifier.weight(1f)) {
             Box(Modifier.fillMaxWidth().fillMaxHeight(if (channels.isEmpty()) .63f else .38f)) {
                 Horizon()
                 Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp)) {
@@ -212,10 +214,10 @@ private fun TvHome() {
 }
 
 @Composable
-private fun AddressDialog(cancel: () -> Unit, load: (String) -> Unit) {
+internal fun AddressDialog(cancel: () -> Unit, title: String = "M3U liste adresi", load: (String) -> Unit) {
     var address by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    AlertDialog(onDismissRequest = cancel, title = { Text("M3U liste adresi") },
+    AlertDialog(onDismissRequest = cancel, title = { Text(title) },
         text = {
             OutlinedTextField(address, { address = it }, Modifier.focusRequester(focus),
                 singleLine = true, visualTransformation = PasswordVisualTransformation(),
@@ -227,7 +229,7 @@ private fun AddressDialog(cancel: () -> Unit, load: (String) -> Unit) {
 }
 
 @Composable
-private fun Tile(title: String, modifier: Modifier = Modifier, active: Boolean = false,
+internal fun Tile(title: String, modifier: Modifier = Modifier, active: Boolean = false,
                  detail: String? = null, click: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
@@ -243,7 +245,7 @@ private fun Tile(title: String, modifier: Modifier = Modifier, active: Boolean =
 }
 
 @Composable
-private fun Horizon() {
+internal fun Horizon() {
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
