@@ -1,0 +1,15 @@
+{
+  "name": "nexora-plugin-runtime",
+  "private": true,
+  "description": "Nuvio saglayicilarinin require() ile bekledigi modulleri tek dosyada toplar.",
+  "scripts": {
+    "build": "esbuild index.js --bundle --minify --format=iife --platform=browser --target=es2020 --legal-comments=eof --outfile=../shared/src/commonMain/composeResources/files/plugin-runtime.js"
+  },
+  "dependencies": {
+    "buffer": "^6.0.3",
+    "cheerio-without-node-native": "^0.20.2",
+    "core-js": "^3.40.0",
+    "crypto-js": "^4.2.0"
+  },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

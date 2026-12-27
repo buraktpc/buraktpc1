@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Nexora" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#080A0F</item>
+        <item name="android:colorAccent">#579BFF</item>
+    </style>
+</resources>
