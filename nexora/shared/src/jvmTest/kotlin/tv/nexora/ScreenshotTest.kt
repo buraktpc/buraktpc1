@@ -88,5 +88,23 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun `yayin acilmazsa yedege gecer ve yeniden denenir`() {
+        val (graph, platform) = graph(true)
+        val engine = platform.engine
+        scene(graph, 1920, 1080, 2f) {
+            settle(); press(Key.Enter); settle(40) // Örnek 1: HD ve FHD yayınları
+            val urls = { engine.opened.map { it.first.url } }
+            assertEquals(listOf("http://x/0"), urls())
+            engine.state.value = EngineState(error = "Yayın sağlayıcısına ulaşılamıyor"); settle(40)
+            assertEquals(listOf("http://x/0", "http://x/1"), urls())
+            engine.state.value = EngineState(error = "Yayın sağlayıcısına ulaşılamıyor", buffering = false); settle(40); shot("10-hata")
+            assertEquals(2, urls().size)
+            press(Key.Enter); settle(40) // odak kendiliğinden "Yeniden dene"de olmalı
+            assertEquals(listOf("http://x/0", "http://x/1", "http://x/0"), urls())
+            engine.state.value = EngineState(playing = true, buffering = false); settle(40); shot("11-toparlandi")
+            press(Key.Enter); assertFalse(engine.state.value.playing) // odak "Duraklat"a dönmeli
+        }
+    }
+
     @Test fun `telefon`() = scene(graph(true).first, 1080, 2340, 2.75f) { shot("05-telefon") }
 }

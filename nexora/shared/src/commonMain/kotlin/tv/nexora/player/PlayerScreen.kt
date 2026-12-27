@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -56,6 +57,7 @@ fun PlayerScreen(app: AppState, data: AppData, request: PlayRequest) {
     var attemptNo by remember(request) { mutableStateOf(0) }
     var playable by remember(request) { mutableStateOf<Playable?>(null) }
     var error by remember(request) { mutableStateOf<String?>(null) }
+    var opening by remember(request) { mutableStateOf(true) }
     var resume by remember(request) { mutableStateOf<Long?>(null) }
     var controls by remember { mutableStateOf(true) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
@@ -87,6 +89,7 @@ fun PlayerScreen(app: AppState, data: AppData, request: PlayRequest) {
     DisposableEffect(request) { onDispose { save(); scrobble(TraktClient.Event.stop) } }
 
     LaunchedEffect(request, index, attemptNo) {
+        opening = true
         error = null
         attempt { request.candidates[index].resolve() }.onSuccess { p ->
             playable = p
@@ -94,12 +97,14 @@ fun PlayerScreen(app: AppState, data: AppData, request: PlayRequest) {
             engine.open(p, resume ?: saved, data.player)
             engine.setAspect(aspect)
         }.onFailure { error = it.userMessage() }
+        opening = false
     }
     // Yayın açılmazsa kalınan süreyi koruyarak sıradaki kaynağa geç.
-    LaunchedEffect(state.error, error) {
-        val e = error ?: state.error ?: return@LaunchedEffect
+    LaunchedEffect(state.error, error, opening) {
+        // Açılış sırasında önceki yayının hatası hâlâ görünebilir; motorun güncel durumuna bak.
+        if (opening || (error ?: engine.state.value.error) == null) return@LaunchedEffect
         if (state.position > 0) resume = state.position
-        if (index < request.candidates.lastIndex) { app.message = "Bu yayın açılamadı, alternatif deneniyor (${index + 2}/${request.candidates.size})"; index++ } else error = e
+        if (index < request.candidates.lastIndex) { app.message = "Bu yayın açılamadı, alternatif deneniyor (${index + 2}/${request.candidates.size})"; index++ }
     }
     LaunchedEffect(request) { while (true) { delay(10_000); if (engine.state.value.playing) save() } }
     var wasPlaying by remember(request) { mutableStateOf(false) }
@@ -117,11 +122,18 @@ fun PlayerScreen(app: AppState, data: AppData, request: PlayRequest) {
     LaunchedEffect(controls, touched, state.playing, sheet) {
         if (controls && sheet == null && state.playing) { delay(5000); controls = false }
     }
-    LaunchedEffect(controls, sheet) { delay(60); if (sheet == null) runCatching { (if (controls) main else root).requestFocus() } }
+    val failed = (error ?: state.error)?.takeIf { !opening && index == request.candidates.lastIndex }
+    val retry = remember { FocusRequester() }
+    var hasFocus by remember { mutableStateOf(false) }
+    // Odaklı düğme ekrandan kalkarsa kumanda boşta kalmasın.
+    LaunchedEffect(controls, sheet, failed != null, hasFocus) {
+        delay(60)
+        if (sheet == null) runCatching { (if (failed != null) retry else if (controls) main else root).requestFocus() }
+    }
     BackHandler { if (sheet != null) sheet = null else if (controls && state.playing) controls = false else leave() }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { e ->
+        Modifier.fillMaxSize().background(Color.Black).onFocusChanged { hasFocus = it.hasFocus }.onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             touched++
             when (e.key) {
@@ -145,7 +157,6 @@ fun PlayerScreen(app: AppState, data: AppData, request: PlayRequest) {
         engine.Surface(Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().focusRequester(root).focusProperties { canFocus = !controls && sheet == null }.focusable()
             .clickable(remember { MutableInteractionSource() }, null) { if (sheet != null) sheet = null else controls = !controls })
-        val failed = error?.takeIf { index == request.candidates.lastIndex }
         if (state.buffering && failed == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Nx.accent)
 
         AnimatedVisibility(controls || failed != null, enter = fadeIn(), exit = fadeOut()) {
@@ -158,7 +169,7 @@ fun PlayerScreen(app: AppState, data: AppData, request: PlayRequest) {
                 if (failed != null) Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
                     Text("Yayın açılamadı", style = MaterialTheme.typography.headlineSmall)
                     Muted(failed)
-                    NxButton("Yeniden dene", { index = 0; attemptNo++ }, primary = true)
+                    NxButton("Yeniden dene", { controls = true; index = 0; attemptNo++ }, Modifier.focusRequester(retry), primary = true)
                 }
                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().safeDrawingPadding().padding(28.dp, 18.dp), Arrangement.spacedBy(8.dp)) {
                     if (state.seekable && state.duration > 0) SeekBar(state) { engine.seekTo(it); touched++ }

@@ -29,7 +29,7 @@ class JvmPlatform(override val dataDir: Path, override val cacheDir: Path) : Pla
 class SilentEngine : PlayerEngine {
     override val state = MutableStateFlow(EngineState())
     val opened = ArrayList<Pair<Playable, Long>>()
-    override fun open(playable: Playable, startAt: Long, prefs: PlayerPrefs) { opened += playable to startAt }
+    override fun open(playable: Playable, startAt: Long, prefs: PlayerPrefs) { state.value = EngineState(); opened += playable to startAt }
     override fun setPlaying(playing: Boolean) { state.value = state.value.copy(playing = playing) }
     override fun seekTo(position: Long) { state.value = state.value.copy(position = position) }
     override fun setSpeed(speed: Float) = Unit
